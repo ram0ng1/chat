@@ -48,6 +48,7 @@ class WebhookDeliveryController implements RequestHandlerInterface
     ) {
     }
 
+    #[\Override]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         // `getAttribute()` é null fora do ResolveRoute, e `null['key']` daria fatal.
@@ -63,7 +64,7 @@ class WebhookDeliveryController implements RequestHandlerInterface
         // segura um scanner testando chaves sem fim.
         $ip = (string) ($request->getAttribute('ipAddress') ?? Arr::get($request->getServerParams(), 'REMOTE_ADDR', ''));
 
-        if (! $this->throttle->attempt('webhook.ip.'.sha1($ip), self::MAX_PER_IP_PER_MINUTE, 60)) {
+        if (! $this->throttle->attempt('webhook.ip.'.hash('sha256', $ip), self::MAX_PER_IP_PER_MINUTE, 60)) {
             throw new FloodingException();
         }
 

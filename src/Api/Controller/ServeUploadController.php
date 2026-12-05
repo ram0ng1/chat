@@ -50,6 +50,7 @@ class ServeUploadController implements RequestHandlerInterface
     ) {
     }
 
+    #[\Override]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         $actor = RequestUtil::getActor($request);
@@ -102,7 +103,7 @@ class ServeUploadController implements RequestHandlerInterface
             $headers['Content-Security-Policy'] = 'sandbox';
         }
 
-        if ($request->getHeaderLine('If-None-Match') === $etag) {
+        if (hash_equals($etag, $request->getHeaderLine('If-None-Match'))) {
             return new EmptyResponse(304, Arr::only($headers, ['ETag', 'Cache-Control']));
         }
 

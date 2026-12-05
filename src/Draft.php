@@ -13,6 +13,7 @@ use Carbon\Carbon;
 use Flarum\Database\AbstractModel;
 use Flarum\User\User;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\UniqueConstraintViolationException;
 
 /**
  * Rascunho do composer, por canal ou por thread. Fica no servidor para valer
@@ -60,8 +61,9 @@ class Draft extends AbstractModel
     }
 
     /**
-     * Upsert do rascunho. O MySQL trata NULL como distinto em índice único, então
-     * rascunhos de canal (thread_id NULL) são deduplicados aqui, não pela tabela.
+     * Upsert do rascunho. O índice único usa `coalesce(thread_id, 0)` (coluna
+     * `thread_scope`, ou expressão no PostgreSQL), então vale também para o
+     * rascunho do canal (`thread_id` null).
      */
     public static function store(User $user, Channel $channel, ?Thread $thread, ?string $content): ?static
     {
@@ -93,7 +95,24 @@ class Draft extends AbstractModel
         }
 
         $draft->content = $content;
-        $draft->save();
+
+        try {
+            $draft->save();
+        } catch (UniqueConstraintViolationException $e) {
+            // Outra aba gravou o mesmo rascunho entre a leitura e o insert: o índice
+            // único segurou, e o texto mais novo vai para a linha que já existe.
+            /** @var static|null $existing */
+            $existing = (clone $query)->first();
+
+            if ($existing === null) {
+                throw $e;
+            }
+
+            $existing->content = $content;
+            $existing->save();
+
+            return $existing;
+        }
 
         return $draft;
     }

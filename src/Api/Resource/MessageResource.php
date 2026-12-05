@@ -71,16 +71,19 @@ class MessageResource extends AbstractDatabaseResource
 
     protected const MAX_REACTIONS_PER_USER = 10;
 
+    #[\Override]
     public function type(): string
     {
         return 'chat-messages';
     }
 
+    #[\Override]
     public function model(): string
     {
         return Message::class;
     }
 
+    #[\Override]
     public function scope(Builder $query, OriginalContext $context): void
     {
         $query->whereVisibleTo($context->getActor());
@@ -90,6 +93,7 @@ class MessageResource extends AbstractDatabaseResource
      * Só conta a coleção quando o cliente lê o total (a listagem de fixadas). Nas
      * outras páginas o COUNT(*) varreria todo o histórico do canal à toa.
      */
+    #[\Override]
     public function count(object $query, OriginalContext $context): ?int
     {
         $filter = $context->queryParam('filter');
@@ -101,6 +105,7 @@ class MessageResource extends AbstractDatabaseResource
         return parent::count($query, $context);
     }
 
+    #[\Override]
     public function endpoints(): array
     {
         return [
@@ -502,6 +507,7 @@ class MessageResource extends AbstractDatabaseResource
         ];
     }
 
+    #[\Override]
     public function fields(): array
     {
         return [
@@ -674,6 +680,7 @@ class MessageResource extends AbstractDatabaseResource
         ];
     }
 
+    #[\Override]
     public function sorts(): array
     {
         return [

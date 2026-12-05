@@ -53,16 +53,19 @@ class WebhookResource extends AbstractDatabaseResource
         return $context->creating() || $this->minted === $webhook;
     }
 
+    #[\Override]
     public function type(): string
     {
         return 'chat-webhooks';
     }
 
+    #[\Override]
     public function model(): string
     {
         return Webhook::class;
     }
 
+    #[\Override]
     public function scope(Builder $query, OriginalContext $context): void
     {
         // Reforço às checagens por endpoint: um endpoint sem trava por engano não
@@ -72,6 +75,7 @@ class WebhookResource extends AbstractDatabaseResource
         }
     }
 
+    #[\Override]
     public function endpoints(): array
     {
         return [
@@ -121,6 +125,7 @@ class WebhookResource extends AbstractDatabaseResource
         ];
     }
 
+    #[\Override]
     public function fields(): array
     {
         return [
@@ -209,6 +214,7 @@ class WebhookResource extends AbstractDatabaseResource
         ];
     }
 
+    #[\Override]
     public function sorts(): array
     {
         return [
@@ -218,6 +224,7 @@ class WebhookResource extends AbstractDatabaseResource
         ];
     }
 
+    #[\Override]
     public function newModel(OriginalContext $context): Webhook
     {
         $webhook = new Webhook();

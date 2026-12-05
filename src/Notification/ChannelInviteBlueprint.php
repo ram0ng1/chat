@@ -33,11 +33,13 @@ class ChannelInviteBlueprint implements AlertableInterface, BlueprintInterface
     ) {
     }
 
+    #[\Override]
     public function getSubject(): ?AbstractModel
     {
         return $this->channel;
     }
 
+    #[\Override]
     public function getFromUser(): ?User
     {
         return $this->inviter;
@@ -47,6 +49,7 @@ class ChannelInviteBlueprint implements AlertableInterface, BlueprintInterface
      * O nome vai junto porque canal privado só é visível a membros, e quem saiu
      * não conseguiria carregá-lo na lista de notificações.
      */
+    #[\Override]
     public function getData(): array
     {
         return [
@@ -56,11 +59,13 @@ class ChannelInviteBlueprint implements AlertableInterface, BlueprintInterface
         ];
     }
 
+    #[\Override]
     public static function getType(): string
     {
         return 'chatChannelInvite';
     }
 
+    #[\Override]
     public static function getSubjectModel(): string
     {
         return Channel::class;

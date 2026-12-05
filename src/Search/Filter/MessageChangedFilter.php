@@ -23,11 +23,13 @@ use Flarum\Search\SearchState;
  */
 class MessageChangedFilter implements FilterInterface
 {
+    #[\Override]
     public function getFilterKey(): string
     {
         return 'updatedSince';
     }
 
+    #[\Override]
     public function filter(SearchState $state, string|array $value, bool $negate): void
     {
         $timestamp = (int) (is_array($value) ? reset($value) : $value);

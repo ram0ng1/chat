@@ -23,11 +23,13 @@ use Ramon\Chat\Channel;
  */
 class ChannelFollowingFilter implements FilterInterface
 {
+    #[\Override]
     public function getFilterKey(): string
     {
         return 'following';
     }
 
+    #[\Override]
     public function filter(SearchState $state, string|array $value, bool $negate): void
     {
         $wanted = filter_var(

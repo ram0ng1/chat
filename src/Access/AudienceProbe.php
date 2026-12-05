@@ -44,6 +44,7 @@ final class AudienceProbe extends User
         return $probe;
     }
 
+    #[\Override]
     public function save(array $options = []): bool
     {
         return false;

@@ -66,6 +66,7 @@ class FofUploadStore implements UploadStore
             ->all();
     }
 
+    #[\Override]
     public function put(Upload $upload, $stream, string $extension): void
     {
         $adapter = $this->adapterFor((string) $upload->mime_type);
@@ -91,6 +92,7 @@ class FofUploadStore implements UploadStore
         $upload->remote_url = (string) $file->url;
     }
 
+    #[\Override]
     public function delete(Upload $upload): void
     {
         $adapter = $this->adapterOf($upload);
@@ -107,6 +109,7 @@ class FofUploadStore implements UploadStore
      * fof/upload (o cliente dele não tem timeout). A URL vem da linha, então só é
      * buscada se o host bate com o que o adapter geraria hoje: barra SSRF.
      */
+    #[\Override]
     public function readStream(Upload $upload)
     {
         if ($upload->storage_adapter === 'local') {
@@ -122,6 +125,7 @@ class FofUploadStore implements UploadStore
         return $url === null ? null : $this->fetch($url, $upload);
     }
 
+    #[\Override]
     public function size(Upload $upload): ?int
     {
         return null;

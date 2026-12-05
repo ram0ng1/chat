@@ -77,10 +77,16 @@ jobs:
 
       # Bloqueante: o exit do psalm é propagado após garantir que o SARIF
       # exista para upload.
+      #
+      # `--report-show-info=false`: o Psalm 7 passou a levar para o SARIF os
+      # avisos informativos do errorLevel 8 (classe não final, cast redundante,
+      # tipo de constante...), que viravam centenas de alertas "note" no
+      # Code-scanning. Tipagem é papel do PHPStan; aqui só sobe o que é erro de
+      # verdade, taint incluído.
       - name: Psalm taint analysis
         run: |
           set +e
-          vendor/bin/psalm --taint-analysis --report=psalm-taint.sarif --no-progress
+          vendor/bin/psalm --taint-analysis --report=psalm-taint.sarif --report-show-info=false --no-progress
           EXIT=$?
           [ -f psalm-taint.sarif ] || echo '{"version":"2.1.0","runs":[]}' > psalm-taint.sarif
           ls -l psalm-taint.sarif

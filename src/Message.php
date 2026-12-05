@@ -97,6 +97,7 @@ class Message extends AbstractModel implements Formattable
         'pinned_at'      => 'datetime',
     ];
 
+    #[\Override]
     public static function boot(): void
     {
         parent::boot();

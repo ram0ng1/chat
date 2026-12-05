@@ -31,11 +31,13 @@ class UploadResource extends AbstractDatabaseResource
     ) {
     }
 
+    #[\Override]
     public function type(): string
     {
         return 'chat-uploads';
     }
 
+    #[\Override]
     public function model(): string
     {
         return Upload::class;
@@ -46,12 +48,14 @@ class UploadResource extends AbstractDatabaseResource
      * controller que serve arquivos privados: visível se a mensagem for; pendente,
      * só para quem enviou.
      */
+    #[\Override]
     public function scope(Builder $query, OriginalContext $context): void
     {
         // @phpstan-ignore method.notFound (Flarum model scope)
         $query->whereVisibleTo($context->getActor());
     }
 
+    #[\Override]
     public function endpoints(): array
     {
         return [
@@ -73,6 +77,7 @@ class UploadResource extends AbstractDatabaseResource
      *
      * @param  Upload  $model
      */
+    #[\Override]
     public function delete(object $model, OriginalContext $context): void
     {
         $this->storage->delete($model);
@@ -80,6 +85,7 @@ class UploadResource extends AbstractDatabaseResource
         $model->delete();
     }
 
+    #[\Override]
     public function fields(): array
     {
         return [

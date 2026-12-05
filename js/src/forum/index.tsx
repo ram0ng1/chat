@@ -29,7 +29,6 @@ import OwnershipInheritedNotification from './components/OwnershipInheritedNotif
 import { bindRealtime, setPollingFallback, setConnectionHandlers, realtimeBound, realtimeDelivered, realtimeLive } from './realtime';
 import { bindShortcuts } from './utils/shortcuts';
 import { installComposerStacking } from './utils/stacking';
-import { shouldUseChatDrawer } from './utils/surface';
 import { chatTitle, chatIcon } from './utils/branding';
 import ChatPageResolver from './resolvers/ChatPageResolver';
 import bindFlagsIntegration from './utils/flagsIntegration';

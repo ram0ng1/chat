@@ -39,16 +39,19 @@ class ThreadResource extends AbstractDatabaseResource
     ) {
     }
 
+    #[\Override]
     public function type(): string
     {
         return 'chat-threads';
     }
 
+    #[\Override]
     public function model(): string
     {
         return Thread::class;
     }
 
+    #[\Override]
     public function scope(Builder $query, OriginalContext $context): void
     {
         $query->whereVisibleTo($context->getActor());
@@ -75,6 +78,7 @@ class ThreadResource extends AbstractDatabaseResource
         'originalMessage.flags',
     ];
 
+    #[\Override]
     public function endpoints(): array
     {
         return [
@@ -202,6 +206,7 @@ class ThreadResource extends AbstractDatabaseResource
         ];
     }
 
+    #[\Override]
     public function fields(): array
     {
         return [
@@ -249,6 +254,7 @@ class ThreadResource extends AbstractDatabaseResource
         ];
     }
 
+    #[\Override]
     public function sorts(): array
     {
         return [

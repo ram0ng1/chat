@@ -20,11 +20,13 @@ use Flarum\Search\SearchState;
  */
 class ThreadChannelFilter implements FilterInterface
 {
+    #[\Override]
     public function getFilterKey(): string
     {
         return 'channel';
     }
 
+    #[\Override]
     public function filter(SearchState $state, string|array $value, bool $negate): void
     {
         $channelId = (int) (is_array($value) ? reset($value) : $value);

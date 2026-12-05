@@ -97,16 +97,19 @@ class ChannelResource extends AbstractDatabaseResource
     ) {
     }
 
+    #[\Override]
     public function type(): string
     {
         return 'chat-channels';
     }
 
+    #[\Override]
     public function model(): string
     {
         return Channel::class;
     }
 
+    #[\Override]
     public function scope(Builder $query, OriginalContext $context): void
     {
         $query->whereVisibleTo($context->getActor());
@@ -116,6 +119,7 @@ class ChannelResource extends AbstractDatabaseResource
      * O endpoint Create monta o model aqui, não pelo Channel::build(), então os
      * defaults daquela factory precisam ser postos à mão.
      */
+    #[\Override]
     public function newModel(OriginalContext $context): object
     {
         if ($context->creating(self::class)) {
@@ -147,6 +151,7 @@ class ChannelResource extends AbstractDatabaseResource
      * Completa o que o Channel::build() faria: slug, criador como membro (senão o
      * canal não aparece na sidebar dele) e o anúncio do canal.
      */
+    #[\Override]
     protected function saveModel(\Illuminate\Database\Eloquent\Model $model, OriginalContext $context): void
     {
         /** @var Channel $model */
@@ -190,6 +195,7 @@ class ChannelResource extends AbstractDatabaseResource
         $this->events->dispatch(new ChannelWasCreated($model, $actor));
     }
 
+    #[\Override]
     public function endpoints(): array
     {
         return [
@@ -870,6 +876,7 @@ class ChannelResource extends AbstractDatabaseResource
         ];
     }
 
+    #[\Override]
     public function fields(): array
     {
         return [
@@ -1226,6 +1233,7 @@ class ChannelResource extends AbstractDatabaseResource
         ];
     }
 
+    #[\Override]
     public function sorts(): array
     {
         return [

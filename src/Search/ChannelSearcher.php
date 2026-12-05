@@ -20,6 +20,7 @@ use Ramon\Chat\Channel;
  */
 class ChannelSearcher extends AbstractSearcher
 {
+    #[\Override]
     public function getQuery(User $actor): Builder
     {
         return Channel::whereVisibleTo($actor)->select('chat_channels.*');
