@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Muting the chat notification sound now works. The preference is stored as a string, and the client only checked for `false`, so it never matched.
 - Archiving a channel now behaves like posting a discussion by hand. The core `Started` and `Posted` events fire for the transcript, so tag counters, mentions, subscriptions, notifications and search pick it up. They, and `ChannelWasArchived`, fire after the database commit, so a failing listener can no longer undo the archive.
 - A channel's archive stamps (`archived_at`, `archived_by_id`, `archived_discussion_id`) now always follow its status: the model clears them whenever a channel leaves the archived state, whichever code path changes it.
+- Join, leave, add and invite notices, and the bot's "started a discussion" notice, now show the member's current name. They store the account id instead of a copy of the name, so a rename or a GDPR anonymisation reaches old notices too, and a deleted account shows as `[deleted]`. A migration converts existing notices; a name that matches no account is kept as it was.
 
 ### Added
 - This changelog.
@@ -19,6 +20,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - README: the `composer.json` example for extensions that build on the chat now requires `^0.4`.
 - `composer.json`: `flarum/flags`, `flarum/gdpr`, `flarum/audit` and `flarum/messages` are listed under `suggest`; `flarum/flags` is declared as an optional dependency so Flarum boots it first.
 - The Composer dist archive no longer ships the JS toolchain and static analysis config.
+- For extension developers: `chat_messages.system_data` stores `userId`/`actorId` instead of `username`/`actor`. The API and realtime payloads still carry `username`/`actor`, resolved when the message is shown (`Ramon\Chat\Service\SystemDataPresenter`).
 
 ## [0.4.1] - 2026-11-02
 
