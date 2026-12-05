@@ -39,6 +39,7 @@ use Ramon\Chat\Message;
 use Ramon\Chat\MessageReaction;
 use Ramon\Chat\MessageRevision;
 use Ramon\Chat\Service\ActionThrottle;
+use Ramon\Chat\Service\ChannelOwnership;
 use Ramon\Chat\Service\ChannelRanks;
 use Ramon\Chat\Service\MessageDispatcher;
 use Ramon\Chat\Service\SystemDataPresenter;
@@ -59,8 +60,46 @@ class MessageResource extends AbstractDatabaseResource
         protected LoggerInterface $log,
         protected ActionThrottle $throttle,
         protected ChannelRanks $ranks,
-        protected SystemDataPresenter $systemData
+        protected SystemDataPresenter $systemData,
+        protected ChannelOwnership $ownership
     ) {
+    }
+
+    /**
+     * Quem modera o canal sem controlá-lo vê `canDelete` depender de o autor o
+     * superar (MessagePolicy::authorOutranks), o que lê a associação de cada
+     * autor. Carregadas numa query por canal da página, não uma por autor.
+     *
+     * @param  iterable<mixed>  $models
+     */
+    protected function preloadAuthorMemberships(iterable $models, Context $context): void
+    {
+        $actor = $context->getActor();
+        $authorsByChannel = [];
+        $channels = [];
+
+        foreach ($models as $message) {
+            if (! $message instanceof Message || $message->user_id === null || ! $message->relationLoaded('channel')) {
+                continue;
+            }
+
+            $channel = $message->getRelation('channel');
+
+            if (! $channel instanceof Channel) {
+                continue;
+            }
+
+            $channels[(int) $channel->id] = $channel;
+            $authorsByChannel[(int) $channel->id][] = (int) $message->user_id;
+        }
+
+        foreach ($channels as $id => $channel) {
+            if ($this->ownership->moderates($actor, $channel) && ! $this->ownership->controls($actor, $channel)) {
+                // Sem o ator: a associação dele já está no memo, e a mesma
+                // instância é a que o resto da request lê.
+                $channel->rememberMembershipsFor(array_diff($authorsByChannel[$id], [(int) $actor->id]));
+            }
+        }
     }
 
     /**
@@ -134,6 +173,7 @@ class MessageResource extends AbstractDatabaseResource
                 // quem aplica o scope do ThreadResource; thread apagada vazaria.
                 ->eagerLoadWhere('thread', fn ($query, Context $context) => $query->whereVisibleTo($context->getActor()))
                 ->eagerLoadWhere('bookmarks', fn ($query, Context $context) => $query->where('user_id', $context->getActor()->id))
+                ->beforeSerialization(fn (Context $context, array $results) => $this->preloadAuthorMemberships($results['models'], $context))
                 // Máximo 100 para pular a uma mensagem antiga (fixada, citada) em
                 // poucas requisições.
                 ->paginate(50, 100),

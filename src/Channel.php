@@ -603,10 +603,35 @@ class Channel extends AbstractModel
      */
     public function rememberLookupsFor(array $userIds): void
     {
+        $ids = $this->rememberMembershipsFor($userIds);
+
+        if ($ids === []) {
+            return;
+        }
+
+        $invites = $this->invites()
+            ->whereIn('user_id', $ids)
+            ->get()
+            ->keyBy('user_id');
+
+        foreach ($ids as $id) {
+            $this->inviteCache[$id] = $invites->get($id);
+        }
+    }
+
+    /**
+     * Só a parte de membershipFor() de rememberLookupsFor(): uma query para
+     * vários usuários, inclusive ausências. Devolve os ids consultados.
+     *
+     * @param  int[]  $userIds
+     * @return int[]
+     */
+    public function rememberMembershipsFor(array $userIds): array
+    {
         $ids = array_values(array_unique(array_map('intval', $userIds)));
 
         if ($ids === [] || ! $this->exists) {
-            return;
+            return [];
         }
 
         $memberships = $this->memberships()
@@ -615,14 +640,63 @@ class Channel extends AbstractModel
             ->get()
             ->keyBy('user_id');
 
-        $invites = $this->invites()
-            ->whereIn('user_id', $ids)
-            ->get()
-            ->keyBy('user_id');
-
         foreach ($ids as $id) {
             $this->membershipCache[$id] = $memberships->get($id);
-            $this->inviteCache[$id] = $invites->get($id);
+        }
+
+        return $ids;
+    }
+
+    /**
+     * Preenche o memo de membershipFor() e hasLeft() de um ator para uma página
+     * de canais com uma query só, inclusive ausências. Uma linha por canal e
+     * usuário (unique): sem `left_at` é a associação ativa, com `left_at` é a
+     * saída.
+     *
+     * @param  iterable<Channel>  $channels
+     */
+    public static function rememberActorStatesFor(iterable $channels, User $actor): void
+    {
+        if (! $actor->exists) {
+            return;
+        }
+
+        $byId = [];
+
+        foreach ($channels as $channel) {
+            if ($channel->exists) {
+                $byId[(int) $channel->id] = $channel;
+            }
+        }
+
+        if ($byId === []) {
+            return;
+        }
+
+        $actorId = (int) $actor->id;
+
+        $rows = ChannelUser::query()
+            ->whereIntegerInRaw('channel_id', array_keys($byId))
+            ->where('user_id', $actorId)
+            ->get()
+            ->keyBy('channel_id');
+
+        foreach ($byId as $id => $channel) {
+            /** @var ChannelUser|null $row */
+            $row = $rows->get($id);
+
+            // A linha do eager load, quando é a mesma, continua sendo a usada: o
+            // resto da request pode tê-la alterado.
+            if ($row !== null && $row->left_at === null && $channel->relationLoaded('actorMembership')) {
+                $loaded = $channel->getRelation('actorMembership');
+
+                if ($loaded instanceof ChannelUser && (int) $loaded->user_id === $actorId) {
+                    $row = $loaded;
+                }
+            }
+
+            $channel->membershipCache[$actorId] = $row !== null && $row->left_at === null ? $row : null;
+            $channel->departureCache[$actorId] = $row !== null && $row->left_at !== null;
         }
     }
 

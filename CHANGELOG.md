@@ -20,6 +20,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Deleting or anonymising a user's chat data (GDPR) now refreshes the message, member, reply and unread counts of the channels they were in, and removes threads left without messages.
 - `chat:prune` now also purges channels that were deleted longer ago than the retention window, and removes threads left without messages.
 
+### Performance
+- The channel list no longer runs queries per channel. Visibility, the reader's membership, whether they left and the unread count of channels open to everyone are now loaded once per page, so a full sidebar costs the same number of queries as a short one. In the test suite, a page of 40 mixed channels went from 98 queries to 18.
+- A channel moderator reading messages no longer costs one query per author: the authors' memberships, which decide whether the moderator may delete their messages, are loaded once per page.
+
 ### Added
 - This changelog.
 - A "Chat" section on the user settings page (`/settings`). Members can turn the chat off for their account, choose between the drawer and the full page, mute the notification sound, opt out of `@here`/`@all` and stop chat mention emails. These preferences already existed but had no controls.

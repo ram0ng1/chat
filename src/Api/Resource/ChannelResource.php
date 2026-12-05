@@ -26,6 +26,7 @@ use Illuminate\Support\Arr;
 use InvalidArgumentException;
 use Laminas\Diactoros\Response\EmptyResponse;
 use Ramon\Chat\Access\ScopeChannelVisibility;
+use Ramon\Chat\Access\VisibilityCache;
 use Ramon\Chat\Channel;
 use Ramon\Chat\ChannelRank;
 use Ramon\Chat\ChannelUser;
@@ -93,8 +94,41 @@ class ChannelResource extends AbstractDatabaseResource
         protected OwnershipTransfers $transfers,
         protected ChannelRanks $ranks,
         protected ChannelSchedule $schedule,
-        protected CalendarEvents $calendar
+        protected CalendarEvents $calendar,
+        protected VisibilityCache $visibility
     ) {
+    }
+
+    /**
+     * Resolve numa query por página o que os campos e as policies perguntariam
+     * canal a canal: visibilidade, associação, saída e não lidas contadas.
+     *
+     * Todo canal aqui veio do scope (`whereVisibleTo`), o mesmo que
+     * ScopeChannelVisibility::visibleTo() consultaria; por isso a página inteira
+     * pode ser marcada como visível sem consultar.
+     *
+     * @param  iterable<mixed>  $models
+     */
+    protected function preloadActorState(iterable $models, Context $context): void
+    {
+        $actor = $context->getActor();
+        $channels = array_values(array_filter(
+            is_array($models) ? $models : iterator_to_array($models, false),
+            fn ($model) => $model instanceof Channel && $model->exists
+        ));
+
+        if ($channels === [] || ! $actor->exists) {
+            return;
+        }
+
+        $this->visibility->prime($actor, 'channel', array_map(fn (Channel $c) => (int) $c->id, $channels), true);
+
+        Channel::rememberActorStatesFor($channels, $actor);
+
+        $this->unread->rememberCountsFor(array_map(
+            fn (Channel $c) => [$c, $c->membershipFor($actor)],
+            $channels
+        ));
     }
 
     #[\Override]
@@ -274,6 +308,9 @@ class ChannelResource extends AbstractDatabaseResource
                         ->where('users.id', '!=', (int) $context->getActor()->id)
                 )
                 ->defaultInclude(['directParticipants'])
+                // Depois do eager load: sem isto, cada canal da página custa as
+                // queries de visibilidade, associação, saída e não lidas.
+                ->beforeSerialization(fn (Context $context, array $results) => $this->preloadActorState($results['models'], $context))
                 ->paginate(50),
 
             // visible() recebe (model, context) quando há model e só (context)

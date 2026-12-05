@@ -40,6 +40,19 @@ class UnreadTracker
     public const COUNTED_UNREAD_CAP = 1000;
 
     /**
+     * Contagens já feitas por countUnread(), com o marcador em que foram feitas:
+     * marcar como lido muda o marcador e invalida a entrada sozinho.
+     *
+     * @var \WeakMap<ChannelUser, array{0: int, 1: int}>
+     */
+    private \WeakMap $counted;
+
+    public function __construct()
+    {
+        $this->counted = new \WeakMap();
+    }
+
+    /**
      * Incrementa as não lidas de todos menos o autor, e as menções de quem a
      * mensagem menciona de fato.
      */
@@ -236,7 +249,81 @@ class UnreadTracker
      */
     protected function countUnread(ChannelUser $membership): int
     {
-        $unread = Message::query()
+        $marker = (int) ($membership->last_read_message_id ?? 0);
+
+        if (isset($this->counted[$membership]) && $this->counted[$membership][0] === $marker) {
+            return $this->counted[$membership][1];
+        }
+
+        $count = (int) Message::query()->getQuery()->newQuery()
+            ->fromSub($this->unreadAfterMarker($membership), 'unread')
+            ->count();
+
+        $this->counted[$membership] = [$marker, $count];
+
+        return $count;
+    }
+
+    /**
+     * Conta de uma vez as não lidas de uma página de canais, para unreadFor() não
+     * fazer um COUNT por canal para todos. Uma subquery com teto por canal, unidas
+     * num UNION ALL: o teto de cada uma continua valendo.
+     *
+     * @param  iterable<array{0: Channel, 1: ChannelUser|null}>  $pairs
+     */
+    public function rememberCountsFor(iterable $pairs): void
+    {
+        $pending = [];
+
+        foreach ($pairs as [$channel, $membership]) {
+            if ($membership === null || $membership->muted || ! $channel->isForEveryone()) {
+                continue;
+            }
+
+            $pending[(int) $membership->channel_id] = $membership;
+        }
+
+        if ($pending === []) {
+            return;
+        }
+
+        $base = Message::query()->getQuery();
+        $union = null;
+
+        foreach ($pending as $channelId => $membership) {
+            // O id do canal vem da própria subquery: sem linhas, `min()` dá null
+            // e o canal fica com zero mais abaixo.
+            $part = $base->newQuery()
+                ->fromSub($this->unreadAfterMarker($membership)->addSelect('channel_id'), 'unread_'.$channelId)
+                ->selectRaw('min(channel_id) as channel_id, count(*) as unread');
+
+            $union === null ? $union = $part : $union->unionAll($part);
+        }
+
+        // Não `$union->pluck()`: ele troca o select da primeira parte e o UNION
+        // perderia as colunas.
+        $counts = [];
+
+        foreach ($union->get() as $row) {
+            $counts[(int) $row->channel_id] = (int) $row->unread;
+        }
+
+        foreach ($pending as $channelId => $membership) {
+            $this->counted[$membership] = [
+                (int) ($membership->last_read_message_id ?? 0),
+                (int) ($counts[$channelId] ?? 0),
+            ];
+        }
+    }
+
+    /**
+     * Mensagens após o marcador que não são do membro, até COUNTED_UNREAD_CAP.
+     *
+     * @return Builder<Message>
+     */
+    protected function unreadAfterMarker(ChannelUser $membership): Builder
+    {
+        return Message::query()
             ->where('channel_id', $membership->channel_id)
             ->where('id', '>', $membership->last_read_message_id ?? 0)
             ->whereNull('deleted_at')
@@ -246,8 +333,6 @@ class UnreadTracker
             })
             ->select('id')
             ->limit(self::COUNTED_UNREAD_CAP);
-
-        return (int) Message::query()->getQuery()->newQuery()->fromSub($unread, 'unread')->count();
     }
 
     /**

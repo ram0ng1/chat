@@ -49,6 +49,22 @@ class VisibilityCache
     }
 
     /**
+     * Registra a resposta de várias linhas sem consultar. Só para linhas que já
+     * passaram pelo mesmo scope que o resolver consultaria, como a página de uma
+     * listagem feita com `whereVisibleTo($actor)`.
+     *
+     * @param  iterable<int|string>  $ids
+     */
+    public function prime(User $actor, string $type, iterable $ids, bool $visible): void
+    {
+        $forActor = $this->entries[$actor] ??= new \ArrayObject();
+
+        foreach ($ids as $id) {
+            $forActor[$type.':'.$id] = $visible;
+        }
+    }
+
+    /**
      * Para processos longos que reaproveitam o container entre jobs, onde um User
      * pode sobreviver à unidade de trabalho que o carregou.
      */
