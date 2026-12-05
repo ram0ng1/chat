@@ -41,8 +41,8 @@ class ChannelListQueryCountTest extends TestCase
 
     /**
      * `$perKind` canais de cada tipo: para todos (sem membership), para todos com
-     * membership, privado como membro, conversa direta e um canal para todos de
-     * onde o leitor saiu.
+     * membership, privado como membro, conversa direta, um canal para todos de
+     * onde o leitor saiu e um para todos já lido.
      */
     private function seed(int $perKind): void
     {
@@ -89,6 +89,10 @@ class ChannelListQueryCountTest extends TestCase
 
             $c = $channel([]);
             $member($c, self::READER, ['left_at' => $now]);
+
+            // Para todos, membro que já leu tudo: a parte dele no UNION volta vazia.
+            $c = $channel([]);
+            $member($c, self::READER, ['last_read_message_id' => 1000000]);
         }
 
         $this->prepareDatabase([
@@ -172,5 +176,7 @@ class ChannelListQueryCountTest extends TestCase
         $this->assertFalse($byId[5]['isFollowing']);
         $this->assertSame(0, $byId[5]['unreadCount']);
         $this->assertTrue($byId[5]['canJoin']);
+        $this->assertTrue($byId[6]['isFollowing']);
+        $this->assertSame(0, $byId[6]['unreadCount']);
     }
 }

@@ -291,9 +291,11 @@ class UnreadTracker
         $union = null;
 
         foreach ($pending as $channelId => $membership) {
+            // O id do canal vem da própria subquery: sem linhas, `min()` dá null
+            // e o canal fica com zero mais abaixo.
             $part = $base->newQuery()
-                ->fromSub($this->unreadAfterMarker($membership), 'unread_'.$channelId)
-                ->selectRaw($channelId.' as channel_id, count(*) as unread');
+                ->fromSub($this->unreadAfterMarker($membership)->addSelect('channel_id'), 'unread_'.$channelId)
+                ->selectRaw('min(channel_id) as channel_id, count(*) as unread');
 
             $union === null ? $union = $part : $union->unionAll($part);
         }
