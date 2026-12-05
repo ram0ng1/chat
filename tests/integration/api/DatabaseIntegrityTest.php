@@ -62,15 +62,20 @@ class DatabaseIntegrityTest extends TestCase
         $migration = $this->migration('2026_12_05_000001_add_keys_to_chat_channel_rank_user.php');
         $schema = $this->database()->getSchemaBuilder();
 
-        $migration['down']($schema);
+        if ($this->rollsBackSchemaChanges()) {
+            $migration['down']($schema);
 
-        // Cópia errada do canal: o cargo 10 é do canal 1.
-        $this->database()->table('chat_channel_rank_user')->insert(['rank_id' => 10, 'user_id' => self::MEMBER, 'channel_id' => 2]);
+            // Cópia errada do canal: o cargo 10 é do canal 1.
+            $this->database()->table('chat_channel_rank_user')->insert(['rank_id' => 10, 'user_id' => self::MEMBER, 'channel_id' => 2]);
 
-        $migration['up']($schema);
-        $migration['up']($schema);
+            $migration['up']($schema);
+            $migration['up']($schema);
 
-        $this->assertSame([1], $this->database()->table('chat_channel_rank_user')->pluck('channel_id')->map(fn ($id) => (int) $id)->all());
+            $this->assertSame([1], $this->database()->table('chat_channel_rank_user')->pluck('channel_id')->map(fn ($id) => (int) $id)->all());
+        } else {
+            $this->database()->table('chat_channel_rank_user')->insert(['rank_id' => 10, 'user_id' => self::MEMBER, 'channel_id' => 1]);
+        }
+
         $this->assertTrue($schema->hasIndex('chat_channel_rank_user', ['rank_id', 'user_id'], 'primary'));
         $this->assertHasForeign('chat_channel_rank_user', ['rank_id', 'channel_id'], 'chat_channel_ranks');
 
@@ -80,9 +85,11 @@ class DatabaseIntegrityTest extends TestCase
 
         $this->assertRefused(fn () => $this->database()->table('chat_channel_rank_user')->insert(['rank_id' => 10, 'user_id' => self::MEMBER, 'channel_id' => 1]));
 
-        $migration['down']($schema);
-        $this->assertFalse($schema->hasIndex('chat_channel_rank_user', ['rank_id', 'user_id'], 'primary'));
-        $migration['up']($schema);
+        if ($this->rollsBackSchemaChanges()) {
+            $migration['down']($schema);
+            $this->assertFalse($schema->hasIndex('chat_channel_rank_user', ['rank_id', 'user_id'], 'primary'));
+            $migration['up']($schema);
+        }
     }
 
     public function test_dangling_webhook_and_discussion_ids_are_cleared_and_then_kept_clear(): void
@@ -91,20 +98,27 @@ class DatabaseIntegrityTest extends TestCase
         $schema = $this->database()->getSchemaBuilder();
         $now = Carbon::now()->toDateTimeString();
 
-        $migration['down']($schema);
+        $valid = ['id' => 1, 'channel_id' => 2, 'number' => 1, 'type' => 'bot', 'webhook_id' => 1, 'content' => '<t>a</t>', 'created_at' => $now, 'updated_at' => $now];
 
-        $this->database()->table('chat_messages')->insert([
-            ['id' => 1, 'channel_id' => 2, 'number' => 1, 'type' => 'bot', 'webhook_id' => 1, 'content' => '<t>a</t>', 'created_at' => $now, 'updated_at' => $now],
-            ['id' => 2, 'channel_id' => 2, 'number' => 2, 'type' => 'bot', 'webhook_id' => 99, 'content' => '<t>b</t>', 'created_at' => $now, 'updated_at' => $now],
-        ]);
-        $this->database()->table('chat_channels')->where('id', 2)->update(['archived_discussion_id' => 99]);
+        if ($this->rollsBackSchemaChanges()) {
+            $migration['down']($schema);
 
-        $migration['up']($schema);
-        $migration['up']($schema);
+            $this->database()->table('chat_messages')->insert([
+                $valid,
+                ['id' => 2, 'channel_id' => 2, 'number' => 2, 'type' => 'bot', 'webhook_id' => 99, 'content' => '<t>b</t>', 'created_at' => $now, 'updated_at' => $now],
+            ]);
+            $this->database()->table('chat_channels')->where('id', 2)->update(['archived_discussion_id' => 99]);
+
+            $migration['up']($schema);
+            $migration['up']($schema);
+
+            $this->assertNull($this->database()->table('chat_messages')->where('id', 2)->value('webhook_id'));
+            $this->assertNull($this->database()->table('chat_channels')->where('id', 2)->value('archived_discussion_id'));
+        } else {
+            $this->database()->table('chat_messages')->insert($valid);
+        }
 
         $this->assertSame(1, (int) $this->database()->table('chat_messages')->where('id', 1)->value('webhook_id'));
-        $this->assertNull($this->database()->table('chat_messages')->where('id', 2)->value('webhook_id'));
-        $this->assertNull($this->database()->table('chat_channels')->where('id', 2)->value('archived_discussion_id'));
 
         $this->assertHasForeign('chat_messages', ['webhook_id'], 'chat_webhooks');
         $this->assertHasForeign('chat_channels', ['archived_discussion_id'], 'discussions');
@@ -116,8 +130,10 @@ class DatabaseIntegrityTest extends TestCase
             $this->assertRefused(fn () => $this->database()->table('chat_channels')->where('id', 2)->update(['archived_discussion_id' => 99]));
         }
 
-        $migration['down']($schema);
-        $migration['up']($schema);
+        if ($this->rollsBackSchemaChanges()) {
+            $migration['down']($schema);
+            $migration['up']($schema);
+        }
     }
 
     public function test_one_channel_draft_per_user_and_channel(): void
@@ -125,15 +141,21 @@ class DatabaseIntegrityTest extends TestCase
         $migration = $this->migration('2026_12_05_000003_make_chat_drafts_scope_unique.php');
         $schema = $this->database()->getSchemaBuilder();
 
-        $migration['down']($schema);
+        $newest = ['id' => 2, 'user_id' => self::MEMBER, 'channel_id' => 1, 'thread_id' => null, 'content' => 'new', 'created_at' => '2026-01-02 00:00:00', 'updated_at' => '2026-01-02 00:00:00'];
 
-        $this->database()->table('chat_drafts')->insert([
-            ['id' => 1, 'user_id' => self::MEMBER, 'channel_id' => 1, 'thread_id' => null, 'content' => 'old', 'created_at' => '2026-01-01 00:00:00', 'updated_at' => '2026-01-01 00:00:00'],
-            ['id' => 2, 'user_id' => self::MEMBER, 'channel_id' => 1, 'thread_id' => null, 'content' => 'new', 'created_at' => '2026-01-02 00:00:00', 'updated_at' => '2026-01-02 00:00:00'],
-        ]);
+        if ($this->rollsBackSchemaChanges()) {
+            $migration['down']($schema);
 
-        $migration['up']($schema);
-        $migration['up']($schema);
+            $this->database()->table('chat_drafts')->insert([
+                ['id' => 1, 'user_id' => self::MEMBER, 'channel_id' => 1, 'thread_id' => null, 'content' => 'old', 'created_at' => '2026-01-01 00:00:00', 'updated_at' => '2026-01-01 00:00:00'],
+                $newest,
+            ]);
+
+            $migration['up']($schema);
+            $migration['up']($schema);
+        } else {
+            $this->database()->table('chat_drafts')->insert($newest);
+        }
 
         $this->assertSame(['new'], $this->database()->table('chat_drafts')->pluck('content')->all());
 
@@ -147,9 +169,11 @@ class DatabaseIntegrityTest extends TestCase
         $this->assertSame('newer', Draft::store($member, $channel, null, 'newer')?->content);
         $this->assertSame(['newer'], $this->database()->table('chat_drafts')->pluck('content')->all());
 
-        $migration['down']($schema);
-        $this->assertFalse($schema->hasColumn('chat_drafts', 'thread_scope'));
-        $migration['up']($schema);
+        if ($this->rollsBackSchemaChanges()) {
+            $migration['down']($schema);
+            $this->assertFalse($schema->hasColumn('chat_drafts', 'thread_scope'));
+            $migration['up']($schema);
+        }
     }
 
     public function test_a_deleted_tag_leaves_its_channels_private_and_unlinked(): void
@@ -180,6 +204,17 @@ class DatabaseIntegrityTest extends TestCase
         $this->assertFalse((bool) $kept->is_private);
     }
 
+    /**
+     * Cada teste roda dentro de uma transação que o flarum/testing desfaz no fim.
+     * No MySQL e no MariaDB, DDL confirma essa transação sozinho e os dados do
+     * teste vazariam para os seguintes; lá o vai-e-volta da migration fica de
+     * fora e o teste confere só as chaves e as FKs que o `up` da instalação criou.
+     */
+    private function rollsBackSchemaChanges(): bool
+    {
+        return in_array($this->database()->getDriverName(), ['sqlite', 'pgsql'], true);
+    }
+
     /** O SQLite do Flarum não liga `foreign_keys`: a FK existe, mas só o CI com os outros bancos a vê agir. */
     private function enforcesForeignKeys(): bool
     {
@@ -204,10 +239,11 @@ class DatabaseIntegrityTest extends TestCase
         $this->fail("missing foreign key on $table(".implode(', ', $columns).')');
     }
 
+    /** Num savepoint: no PostgreSQL a recusa abortaria a transação do teste inteiro. */
     private function assertRefused(callable $write): void
     {
         try {
-            $write();
+            $this->database()->transaction(fn () => $write());
         } catch (QueryException) {
             $this->addToAssertionCount(1);
 
