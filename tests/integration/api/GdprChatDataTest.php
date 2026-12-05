@@ -164,6 +164,13 @@ class GdprChatDataTest extends TestCase
         $this->assertSame(0, $this->database()->table('chat_message_flags')->where('id', 1)->count());
         $this->assertSame(0, $this->database()->table('chat_channel_user')->where('user_id', self::MEMBER)->count());
         $this->assertNarrationScrubbed();
+
+        // Os contadores dos canais refletem o que saiu: só o outro membro e as
+        // quatro mensagens que não eram do membro.
+        $public = $this->database()->table('chat_channels')->where('id', self::CH_PUBLIC)->first();
+        $this->assertSame(1, (int) $public->user_count);
+        $this->assertSame(4, (int) $public->messages_count);
+        $this->assertSame(0, (int) $this->database()->table('chat_channels')->where('id', self::CH_PRIVATE)->value('messages_count'));
     }
 
     public function test_anonymising_detaches_the_member_and_keeps_the_conversation(): void

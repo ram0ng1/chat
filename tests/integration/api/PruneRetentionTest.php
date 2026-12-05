@@ -102,6 +102,14 @@ class PruneRetentionTest extends TestCase
         $this->prune();
 
         $this->assertSame(4, (int) $this->database()->table('chat_channel_user')->where('user_id', self::READER)->value('unread_count'));
-        $this->assertNull($this->database()->table('chat_threads')->where('id', 2)->value('last_message_id'));
+        $this->assertSame(1, (int) $this->database()->table('chat_threads')->where('id', 1)->value('replies_count'));
+    }
+
+    public function test_a_thread_left_without_messages_is_removed(): void
+    {
+        $this->prune();
+
+        // O tópico 2 só tinha a raiz antiga; sem ela, não sobra nada para mostrar.
+        $this->assertSame([1], $this->database()->table('chat_threads')->pluck('id')->map(fn ($id) => (int) $id)->all());
     }
 }

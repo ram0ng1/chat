@@ -295,6 +295,7 @@ return [
     (new Extend\Console())
         ->command(Console\PruneChatCommand::class)
         ->schedule(Console\PruneChatCommand::class, Console\PruneChatSchedule::class)
+        ->command(Console\RecountChatCommand::class)
         ->command(Console\PrivatizePendingUploadsCommand::class)
         ->schedule(Console\PrivatizePendingUploadsCommand::class, Console\PrivatizePendingUploadsSchedule::class),
 

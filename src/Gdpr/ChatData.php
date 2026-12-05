@@ -21,6 +21,7 @@ use Ramon\Chat\Message;
 use Ramon\Chat\MessageFlag;
 use Ramon\Chat\MessageReaction;
 use Ramon\Chat\MessageRevision;
+use Ramon\Chat\Service\CounterRepair;
 use Ramon\Chat\Service\OwnershipSuccession;
 use Ramon\Chat\Storage\UploadStorage;
 use Ramon\Chat\ThreadUser;
@@ -196,6 +197,8 @@ class ChatData extends Type
     #[\Override]
     public function anonymize(): void
     {
+        $channelIds = $this->affectedChannelIds();
+
         // Autoria sai, conversa fica legível. Reações e rascunhos saem de vez: sem o
         // autor não valem nada.
         Message::query()
@@ -209,11 +212,16 @@ class ChatData extends Type
 
         $this->detachFromOthersRecords();
         $this->purgeIncidentals();
+
+        // As memberships saíram: `user_count` muda.
+        $this->repairCounters($channelIds);
     }
 
     #[\Override]
     public function delete(): void
     {
+        $channelIds = $this->affectedChannelIds();
+
         // Anexos antes: as linhas apontam para os arquivos, e o cascade as levaria.
         $this->deleteUploads();
 
@@ -222,6 +230,37 @@ class ChatData extends Type
 
         $this->detachFromOthersRecords();
         $this->purgeIncidentals();
+
+        // Mensagens e memberships saíram: contagens de mensagens, de membros, de
+        // respostas e as não lidas dos outros mudam. Tópicos que ficaram vazios saem.
+        $this->repairCounters($channelIds);
+    }
+
+    /**
+     * Canais onde o usuário escreveu ou é membro, lidos antes de apagar.
+     *
+     * @return int[]
+     */
+    protected function affectedChannelIds(): array
+    {
+        return Message::query()
+            ->where('user_id', $this->user->id)
+            ->distinct()
+            ->pluck('channel_id')
+            ->merge(ChannelUser::query()->where('user_id', $this->user->id)->pluck('channel_id'))
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @param  int[]  $channelIds
+     */
+    protected function repairCounters(array $channelIds): void
+    {
+        // Resolvido aqui pelo mesmo motivo do OwnershipSuccession: o construtor é da base do gdpr.
+        resolve(CounterRepair::class)->repair($channelIds, onlyPendingUnread: true);
     }
 
     /**

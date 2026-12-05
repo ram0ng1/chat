@@ -16,7 +16,7 @@ use Ramon\Chat\ChannelUser;
 
 /**
  * Cria, atualiza e encerra memberships, mantendo o `user_count`
- * desnormalizado do canal em dia.
+ * desnormalizado do canal em dia (Channel::syncUserCount).
  */
 class MembershipManager
 {
@@ -81,17 +81,12 @@ class MembershipManager
 
             $membership->save();
 
-            // `user_count` é o que os outros veem, então conta só membros visíveis. Cada
-            // ramo abaixo é uma transição de visibilidade, não de membership.
+            // `user_count` só muda quando a visibilidade muda, e aí é recontado no banco
+            // pela regra única (ChannelUser::whereCounted), não somado em memória.
             $wasVisible = ! $isNew && ! $wasGone && ! $wasHidden;
-            $isVisible = ! $hidden;
 
-            if (! $wasVisible && $isVisible) {
-                $channel->increment('user_count');
-            } elseif ($wasVisible && ! $isVisible) {
-                if ($channel->user_count > 0) {
-                    $channel->decrement('user_count');
-                }
+            if ($wasVisible === $hidden) {
+                $channel->syncUserCount();
             }
 
             // A instância memoiza as consultas e o endpoint a serializa logo depois; um
@@ -136,9 +131,9 @@ class MembershipManager
             $membership->unread_mentions_count = 0;
             $membership->save();
 
-            // Membro oculto nunca foi contado, então a saída não decrementa.
-            if (! $wasHidden && $channel->user_count > 0) {
-                $channel->decrement('user_count');
+            // Membro oculto nunca foi contado, então a saída não muda o número.
+            if (! $wasHidden) {
+                $channel->syncUserCount();
             }
 
             $settled = $this->succession->settle($channel, $user);

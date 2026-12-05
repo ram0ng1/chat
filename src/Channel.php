@@ -650,7 +650,8 @@ class Channel extends AbstractModel
 
     /**
      * Recalcula os contadores após operações em lote (mover, podar, arquivar).
-     * `user_count` conta só membros visíveis, como o MembershipManager.
+     * `user_count` segue ChannelUser::whereCounted(), a mesma regra do
+     * recountUserCount().
      */
     public function refreshMetadata(): static
     {
@@ -662,10 +663,41 @@ class Channel extends AbstractModel
         $this->messages_count = $this->messages()->whereNull('deleted_at')->count();
         $this->last_message_id = $last?->id;
         $this->last_message_at = $last?->created_at;
-        $this->user_count = $this->memberships()
-            ->whereNull('left_at')
-            ->where('hidden', false)
+        $this->user_count = ChannelUser::whereCounted(ChannelUser::query())
+            ->where('chat_channel_user.channel_id', $this->id)
             ->count();
+
+        return $this;
+    }
+
+    /**
+     * Regrava `user_count` a partir das memberships num único UPDATE com subconsulta.
+     * Contar e gravar no mesmo comando evita a corrida de ler o valor em memória e
+     * depois somar ou subtrair: duas entradas simultâneas não se anulam.
+     *
+     * Não toca `updated_at`: o contador é cache, não uma edição do canal.
+     *
+     * @param  int[]|null  $channelIds  null recalcula todos
+     */
+    public static function recountUserCount(?array $channelIds = null): int
+    {
+        $members = ChannelUser::whereCounted(ChannelUser::query())
+            ->selectRaw('count(*)')
+            ->whereColumn('chat_channel_user.channel_id', 'chat_channels.id');
+
+        return static::query()
+            ->toBase()
+            ->when($channelIds !== null, fn ($query) => $query->whereIn('id', $channelIds))
+            ->update(['user_count' => $members]);
+    }
+
+    /** Recalcula `user_count` deste canal e atualiza a instância. */
+    public function syncUserCount(): static
+    {
+        static::recountUserCount([(int) $this->id]);
+
+        $this->user_count = (int) static::query()->whereKey($this->id)->value('user_count');
+        $this->syncOriginalAttribute('user_count');
 
         return $this;
     }

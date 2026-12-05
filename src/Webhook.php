@@ -129,10 +129,15 @@ class Webhook extends AbstractModel
             ->path('chat/hooks/'.$this->key);
     }
 
+    /**
+     * Conta uma entrega com `deliveries_count = deliveries_count + 1` no banco.
+     * Somar em memória e salvar perdia contagens quando duas entregas chegavam
+     * juntas. O contador é histórico (mensagens antigas são podadas), por isso não
+     * entra no `chat:recount`.
+     */
     public function recordDelivery(): static
     {
-        $this->deliveries_count++;
-        $this->last_delivered_at = Carbon::now();
+        $this->increment('deliveries_count', 1, ['last_delivered_at' => Carbon::now()]);
 
         return $this;
     }
