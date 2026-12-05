@@ -20,11 +20,13 @@ use Flarum\Search\SearchState;
  */
 class FlagResolvedFilter implements FilterInterface
 {
+    #[\Override]
     public function getFilterKey(): string
     {
         return 'resolved';
     }
 
+    #[\Override]
     public function filter(SearchState $state, string|array $value, bool $negate): void
     {
         $wanted = filter_var(

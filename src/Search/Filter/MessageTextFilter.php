@@ -22,11 +22,13 @@ use Ramon\Chat\Message;
  */
 class MessageTextFilter implements FilterInterface
 {
+    #[\Override]
     public function getFilterKey(): string
     {
         return 'q';
     }
 
+    #[\Override]
     public function filter(SearchState $state, string|array $value, bool $negate): void
     {
         $term = trim((string) (is_array($value) ? reset($value) : $value));

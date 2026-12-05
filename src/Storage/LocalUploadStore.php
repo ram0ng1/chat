@@ -27,6 +27,7 @@ class LocalUploadStore implements UploadStore
     ) {
     }
 
+    #[\Override]
     public function put(Upload $upload, $stream, string $extension): void
     {
         // Nome aleatório: o do cliente é só rótulo, nunca path, então não há
@@ -43,6 +44,7 @@ class LocalUploadStore implements UploadStore
         $upload->remote_url = null;
     }
 
+    #[\Override]
     public function delete(Upload $upload): void
     {
         if (! $this->disk($upload)->delete($upload->path) && $this->disk($upload)->exists($upload->path)) {
@@ -50,6 +52,7 @@ class LocalUploadStore implements UploadStore
         }
     }
 
+    #[\Override]
     public function readStream(Upload $upload)
     {
         $disk = $this->disk($upload);
@@ -63,6 +66,7 @@ class LocalUploadStore implements UploadStore
         return is_resource($stream) ? $stream : null;
     }
 
+    #[\Override]
     public function size(Upload $upload): ?int
     {
         $disk = $this->disk($upload);

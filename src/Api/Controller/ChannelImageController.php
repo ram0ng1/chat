@@ -48,6 +48,7 @@ class ChannelImageController implements RequestHandlerInterface
         $this->uploadDir = $filesystemFactory->disk('flarum-assets');
     }
 
+    #[\Override]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         $actor = RequestUtil::getActor($request);

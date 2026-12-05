@@ -51,11 +51,13 @@ class MessageFlagResource extends AbstractDatabaseResource
     ) {
     }
 
+    #[\Override]
     public function type(): string
     {
         return 'chat-message-flags';
     }
 
+    #[\Override]
     public function model(): string
     {
         return MessageFlag::class;
@@ -66,6 +68,7 @@ class MessageFlagResource extends AbstractDatabaseResource
      * endpoints também conferem a permissão; o scope é a segunda camada, para
      * qualquer outro caminho até a query.
      */
+    #[\Override]
     public function scope(Builder $query, OriginalContext $context): void
     {
         $actor = $context->getActor();
@@ -106,6 +109,7 @@ class MessageFlagResource extends AbstractDatabaseResource
         'message.flags',
     ];
 
+    #[\Override]
     public function endpoints(): array
     {
         return [
@@ -231,6 +235,7 @@ class MessageFlagResource extends AbstractDatabaseResource
         ];
     }
 
+    #[\Override]
     public function fields(): array
     {
         return [
@@ -292,6 +297,7 @@ class MessageFlagResource extends AbstractDatabaseResource
         );
     }
 
+    #[\Override]
     public function sorts(): array
     {
         return [

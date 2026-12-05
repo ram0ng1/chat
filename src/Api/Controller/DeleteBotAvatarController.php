@@ -33,6 +33,7 @@ class DeleteBotAvatarController extends AbstractDeleteController
         $this->uploadDir = $filesystemFactory->disk('flarum-assets');
     }
 
+    #[\Override]
     protected function delete(ServerRequestInterface $request): void
     {
         RequestUtil::getActor($request)->assertAdmin();

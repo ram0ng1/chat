@@ -30,16 +30,19 @@ class OwnershipInheritedBlueprint implements AlertableInterface, BlueprintInterf
     ) {
     }
 
+    #[\Override]
     public function getSubject(): ?AbstractModel
     {
         return $this->channel;
     }
 
+    #[\Override]
     public function getFromUser(): ?User
     {
         return $this->previousOwner;
     }
 
+    #[\Override]
     public function getData(): array
     {
         return [
@@ -48,11 +51,13 @@ class OwnershipInheritedBlueprint implements AlertableInterface, BlueprintInterf
         ];
     }
 
+    #[\Override]
     public static function getType(): string
     {
         return 'chatOwnershipInherited';
     }
 
+    #[\Override]
     public static function getSubjectModel(): string
     {
         return Channel::class;

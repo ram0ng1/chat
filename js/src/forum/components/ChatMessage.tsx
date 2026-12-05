@@ -244,9 +244,12 @@ export default class ChatMessage extends Component<ChatMessageAttrs> {
         {this.announcementIcon(message)}
         {/* `contentHtml` é renderizado pelo servidor via `HasFormattedContent`
             (s9e/TextFormatter), como o corpo de um post; o core confia nele do mesmo
-            jeito. O `content` cru nunca passa por m.trust: vira nó de texto. */}
-        {/* nosemgrep: github.semgrep.flarum-v2-m-trust */}
-        {html ? m.trust(html) : message.content()}
+            jeito. O `content` cru nunca passa por m.trust: vira nó de texto.
+            O nosemgrep fica na própria linha do achado: o comentário JSX na linha
+            de cima não era reconhecido e o alerta continuava aberto. */}
+        {html
+          ? m.trust(html) // nosemgrep: github.semgrep.flarum-v2-m-trust
+          : message.content()}
         {/* Marcador "editada" como <time>: data exata em `datetime`, relativa no texto. */}
         {message.isEdited() ? this.editedMark(message) : null}
       </div>

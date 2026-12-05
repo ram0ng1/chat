@@ -31,11 +31,13 @@ class MessageFlaggedBlueprint implements AlertableInterface, BlueprintInterface
     ) {
     }
 
+    #[\Override]
     public function getSubject(): ?AbstractModel
     {
         return $this->message;
     }
 
+    #[\Override]
     public function getFromUser(): ?User
     {
         return $this->reporter;
@@ -47,6 +49,7 @@ class MessageFlaggedBlueprint implements AlertableInterface, BlueprintInterface
      * A coluna `data` volta a cada destinatário sem checar policy, então o texto
      * denunciado nunca vai aqui. O nome do canal é exceção segura: só moderadores recebem.
      */
+    #[\Override]
     public function getData(): array
     {
         return [
@@ -58,11 +61,13 @@ class MessageFlaggedBlueprint implements AlertableInterface, BlueprintInterface
         ];
     }
 
+    #[\Override]
     public static function getType(): string
     {
         return 'chatMessageFlagged';
     }
 
+    #[\Override]
     public static function getSubjectModel(): string
     {
         return Message::class;

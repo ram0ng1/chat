@@ -28,16 +28,19 @@ class ChatMessageBlueprint implements BlueprintInterface
     ) {
     }
 
+    #[\Override]
     public function getSubject(): ?AbstractModel
     {
         return $this->message;
     }
 
+    #[\Override]
     public function getFromUser(): ?User
     {
         return $this->message->user;
     }
 
+    #[\Override]
     public function getData(): array
     {
         return [
@@ -47,11 +50,13 @@ class ChatMessageBlueprint implements BlueprintInterface
         ];
     }
 
+    #[\Override]
     public static function getType(): string
     {
         return 'chatMessage';
     }
 
+    #[\Override]
     public static function getSubjectModel(): string
     {
         return Message::class;

@@ -11,6 +11,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Archiving a channel now behaves like posting a discussion by hand. The core `Started` and `Posted` events fire for the transcript, so tag counters, mentions, subscriptions, notifications and search pick it up. They, and `ChannelWasArchived`, fire after the database commit, so a failing listener can no longer undo the archive.
 - A channel's archive stamps (`archived_at`, `archived_by_id`, `archived_discussion_id`) now always follow its status: the model clears them whenever a channel leaves the archived state, whichever code path changes it.
 - Join, leave, add and invite notices, and the bot's "started a discussion" notice, now show the member's current name. They store the account id instead of a copy of the name, so a rename or a GDPR anonymisation reaches old notices too, and a deleted account shows as `[deleted]`. A migration converts existing notices; a name that matches no account is kept as it was.
+- Two tabs saving the same channel draft at once no longer create duplicate drafts. The unique index now covers channel drafts too (`coalesce(thread_id, 0)` stands in for the null `thread_id`: a virtual `thread_scope` column on MySQL, MariaDB and SQLite, an expression index on PostgreSQL, so PostgreSQL 10 and 11 keep working), and a migration keeps only the newest of any existing duplicates.
+- Deleting a tag no longer leaves its chat channels pointing at a tag that does not exist. They become private and unlinked, so members keep them and an admin can link them to another tag. A migration does the same for channels whose tag is already gone.
+- Database integrity: `chat_channel_rank_user` gets a primary key (needed by managed MySQL with `sql_require_primary_key`) and a foreign key that keeps its `channel_id` equal to the rank's channel. `chat_messages.webhook_id` and `chat_channels.archived_discussion_id` get foreign keys that clear the id when the webhook or discussion is deleted. Migrations fix the existing rows first, and all of them can be rolled back.
 - With `debug` on, every extension page in the admin panel crashed with `No module found for core:forum/app`. The shared message and thread models now import the common app (#68, thanks @rafaucau for the report and @karl-bullock for the fix).
 
 ### Added
@@ -22,6 +25,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - `composer.json`: `flarum/flags`, `flarum/gdpr`, `flarum/audit` and `flarum/messages` are listed under `suggest`; `flarum/flags` is declared as an optional dependency so Flarum boots it first.
 - The Composer dist archive no longer ships the JS toolchain and static analysis config.
 - For extension developers: `chat_messages.system_data` stores `userId`/`actorId` instead of `username`/`actor`. The API and realtime payloads still carry `username`/`actor`, resolved when the message is shown (`Ramon\Chat\Service\SystemDataPresenter`).
+- Code scanning cleanup after the Psalm 7 upgrade: the upload `ETag` check uses a constant-time comparison, the webhook rate-limit key hashes the IP with SHA-256 instead of SHA-1, and methods that override a parent or interface method carry `#[\Override]`. The Psalm taint report now uploads only real findings, and CodeQL skips the E2E harness and the CI release scripts.
 
 ## [0.4.1] - 2026-11-02
 

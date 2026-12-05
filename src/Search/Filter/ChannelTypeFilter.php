@@ -20,11 +20,13 @@ use Flarum\Search\SearchState;
  */
 class ChannelTypeFilter implements FilterInterface
 {
+    #[\Override]
     public function getFilterKey(): string
     {
         return 'type';
     }
 
+    #[\Override]
     public function filter(SearchState $state, string|array $value, bool $negate): void
     {
         $values = array_values(array_intersect((array) $value, ['category', 'direct']));

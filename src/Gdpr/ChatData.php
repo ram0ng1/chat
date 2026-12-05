@@ -38,6 +38,7 @@ use Ramon\Chat\Upload;
  */
 class ChatData extends Type
 {
+    #[\Override]
     public static function dataType(): string
     {
         return 'ChatMessages';
@@ -47,16 +48,19 @@ class ChatData extends Type
      * Sobrescrito porque a base procura a chave em `flarum-gdpr.lib.data.*`, onde
      * um tipo de terceiro não existe; as nossas ficam no locale do chat.
      */
+    #[\Override]
     public static function exportDescription(): string
     {
         return self::staticTranslator()->trans('ramon-chat.lib.gdpr.export_description');
     }
 
+    #[\Override]
     public static function anonymizeDescription(): string
     {
         return self::staticTranslator()->trans('ramon-chat.lib.gdpr.anonymize_description');
     }
 
+    #[\Override]
     public static function deleteDescription(): string
     {
         return self::staticTranslator()->trans('ramon-chat.lib.gdpr.delete_description');
@@ -66,11 +70,13 @@ class ChatData extends Type
      * Arquivos exportados com o que o usuário escreveu ou nomeou: texto e versões
      * anteriores, nomes de anexos e de favoritos e o texto livre das denúncias.
      */
+    #[\Override]
     public static function piiFields(): array
     {
         return ['content', 'revisions', 'file_name', 'name', 'detail'];
     }
 
+    #[\Override]
     public function export(): ?array
     {
         $exportData = [];
@@ -187,6 +193,7 @@ class ChatData extends Type
         return $exportData === [] ? null : $exportData;
     }
 
+    #[\Override]
     public function anonymize(): void
     {
         // Autoria sai, conversa fica legível. Reações e rascunhos saem de vez: sem o
@@ -204,6 +211,7 @@ class ChatData extends Type
         $this->purgeIncidentals();
     }
 
+    #[\Override]
     public function delete(): void
     {
         // Anexos antes: as linhas apontam para os arquivos, e o cascade as levaria.

@@ -365,7 +365,7 @@ export default class ChatSettingsPage extends ExtensionPage {
 
   protected onTabKey(e: KeyboardEvent): void {
     const index = GROUPS.findIndex((group) => group.key === activeGroup);
-    let next = index;
+    let next: number;
 
     if (e.key === 'ArrowRight') next = (index + 1) % GROUPS.length;
     else if (e.key === 'ArrowLeft') next = (index - 1 + GROUPS.length) % GROUPS.length;

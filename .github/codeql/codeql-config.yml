@@ -1,0 +1,14 @@
+name: ramon/chat CodeQL
+
+# O CodeQL analisa o código que vai para os fóruns (js/src, o build em js/dist
+# e as ferramentas de build). Ficam de fora:
+#
+# - tests/E2E: o harness lê o token do fórum de teste de um arquivo local e
+#   chama a API desse fórum. O CodeQL acusava isso como "arquivo → rede"
+#   (js/file-access-to-http), que é justamente o que o teste precisa fazer.
+# - .github/scripts: scripts do CI que montam as notas de release a partir da
+#   API do GitHub e gravam em arquivo (js/http-to-file-access). Rodam só no CI,
+#   com o token do próprio workflow, e não entram no pacote.
+paths-ignore:
+  - tests/E2E
+  - .github/scripts

@@ -388,9 +388,11 @@ return [
         ])
         // Categoria que fica restrita tira os anexos dos canais do disco público.
         // Evento do Eloquent porque flarum/tags não dispara nenhum após salvar.
+        // Tag apagada deixa os canais dela privados e sem vínculo.
         ->whenExtensionEnabled('flarum-tags', fn () => [
             (new Extend\Event())
-                ->listen('eloquent.saved: '.\Flarum\Tags\Tag::class, Listener\KeepUploadsPrivate::class.'@whenTagSaved'),
+                ->listen('eloquent.saved: '.\Flarum\Tags\Tag::class, Listener\KeepUploadsPrivate::class.'@whenTagSaved')
+                ->listen('eloquent.deleted: '.\Flarum\Tags\Tag::class, Listener\DetachDeletedTag::class.'@whenTagDeleted'),
         ])
         ->whenExtensionEnabled('flarum-audit', fn () => [
             (new \Flarum\Audit\Extend\Audit())

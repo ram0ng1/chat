@@ -21,11 +21,13 @@ use Flarum\Search\SearchState;
  */
 class MessageBeforeFilter implements FilterInterface
 {
+    #[\Override]
     public function getFilterKey(): string
     {
         return 'lessThan';
     }
 
+    #[\Override]
     public function filter(SearchState $state, string|array $value, bool $negate): void
     {
         $id = (int) (is_array($value) ? reset($value) : $value);
