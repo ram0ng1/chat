@@ -39,7 +39,6 @@ import {
   deleteChannel,
   forum,
   joinChannel,
-  sendMessage,
 } from "./lib/api.mjs";
 import { API, BASE, harness, loadTokens, log, sleep } from "./lib/env.mjs";
 import { subscribeUser } from "./lib/realtime.mjs";

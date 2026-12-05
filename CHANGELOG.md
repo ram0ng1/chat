@@ -25,6 +25,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - `composer.json`: `flarum/flags`, `flarum/gdpr`, `flarum/audit` and `flarum/messages` are listed under `suggest`; `flarum/flags` is declared as an optional dependency so Flarum boots it first.
 - The Composer dist archive no longer ships the JS toolchain and static analysis config.
 - For extension developers: `chat_messages.system_data` stores `userId`/`actorId` instead of `username`/`actor`. The API and realtime payloads still carry `username`/`actor`, resolved when the message is shown (`Ramon\Chat\Service\SystemDataPresenter`).
+- Code scanning cleanup after the Psalm 7 upgrade: the upload `ETag` check uses a constant-time comparison, the webhook rate-limit key hashes the IP with SHA-256 instead of SHA-1, and methods that override a parent or interface method carry `#[\Override]`. The Psalm taint report now uploads only real findings, and CodeQL skips the E2E harness and the CI release scripts.
 
 ## [0.4.1] - 2026-11-02
 

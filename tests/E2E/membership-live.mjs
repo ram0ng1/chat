@@ -40,9 +40,6 @@ const cardName = "E2E live " + stamp;
 await t.must("B joins", (await joinChannel(b.token, channelId)).status === 200);
 await t.must("the creator leaves", (await leaveChannel(admin.token, channelId)).status === 204);
 
-const systemRows = () =>
-  "[...document.querySelectorAll('.ChatChannel-stream .ChatMessage--system, .ChatChannel-stream .ChatMessage-system')].length";
-
 const streamText = () => "document.querySelector('.ChatChannel-stream')?.textContent ?? ''";
 
 const watcher = await launchBrowser({ label: "B" });
