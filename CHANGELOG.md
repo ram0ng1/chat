@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Fixed
 - The "clean up releases" workflow no longer deletes published releases or their git tags. It only prunes old release drafts, so every tagged version stays installable from Packagist.
 - Muting the chat notification sound now works. The preference is stored as a string, and the client only checked for `false`, so it never matched.
+- Archiving a channel now behaves like posting a discussion by hand. The core `Started` and `Posted` events fire for the transcript, so tag counters, mentions, subscriptions, notifications and search pick it up. They, and `ChannelWasArchived`, fire after the database commit, so a failing listener can no longer undo the archive.
+- A channel's archive stamps (`archived_at`, `archived_by_id`, `archived_discussion_id`) now always follow its status: the model clears them whenever a channel leaves the archived state, whichever code path changes it.
 
 ### Added
 - This changelog.
