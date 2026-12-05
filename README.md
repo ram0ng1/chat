@@ -81,7 +81,7 @@ The package ships TypeScript declarations for its forum, admin and common code i
 ```json
 "require": {
     "flarum/core": "^2.0",
-    "ramon/chat": "^0.3"
+    "ramon/chat": "^0.4"
 }
 ```
 
