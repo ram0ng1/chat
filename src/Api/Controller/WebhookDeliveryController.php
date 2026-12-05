@@ -118,7 +118,7 @@ class WebhookDeliveryController implements RequestHandlerInterface
         // Conta como não lida, senão canal de integração nunca ganharia badge.
         $this->unread->recordNewMessage($message);
 
-        $webhook->recordDelivery()->save();
+        $webhook->recordDelivery();
 
         $this->events->dispatch(new MessageWasSent($message, $author));
 

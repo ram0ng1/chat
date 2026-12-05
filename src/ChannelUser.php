@@ -71,6 +71,25 @@ class ChannelUser extends AbstractModel
         return [self::LEVEL_NEVER, self::LEVEL_MENTIONS, self::LEVEL_ALWAYS];
     }
 
+    /**
+     * A definição única de quem entra em `chat_channels.user_count`: membership
+     * ativa (sem `left_at`) e visível (sem `hidden`). Todo cálculo do contador passa
+     * por aqui; veja Channel::recountUserCount().
+     *
+     * Em canal para todos, quem nunca interagiu não tem linha e não conta: o número
+     * mede quem participa, e é ele que decide se o broadcast vai para a fila.
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder<self>  $query
+     * @return \Illuminate\Database\Eloquent\Builder<self>
+     */
+    public static function whereCounted(\Illuminate\Database\Eloquent\Builder $query): \Illuminate\Database\Eloquent\Builder
+    {
+        $query->whereNull('chat_channel_user.left_at')
+            ->where('chat_channel_user.hidden', false);
+
+        return $query;
+    }
+
     /** @return BelongsTo<Channel, $this> */
     public function channel(): BelongsTo
     {

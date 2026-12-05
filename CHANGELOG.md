@@ -15,10 +15,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Deleting a tag no longer leaves its chat channels pointing at a tag that does not exist. They become private and unlinked, so members keep them and an admin can link them to another tag. A migration does the same for channels whose tag is already gone.
 - Database integrity: `chat_channel_rank_user` gets a primary key (needed by managed MySQL with `sql_require_primary_key`) and a foreign key that keeps its `channel_id` equal to the rank's channel. `chat_messages.webhook_id` and `chat_channels.archived_discussion_id` get foreign keys that clear the id when the webhook or discussion is deleted. Migrations fix the existing rows first, and all of them can be rolled back.
 - With `debug` on, every extension page in the admin panel crashed with `No module found for core:forum/app`. The shared message and thread models now import the common app (#68, thanks @rafaucau for the report and @karl-bullock for the fix).
+- A channel's member count follows one rule everywhere (active, visible memberships) and is recounted in the database instead of adjusted in memory, so two members joining at the same moment no longer cancel each other out. A migration recounts every channel, which also stops counting hidden moderators in channels touched by an earlier recount.
+- Webhook delivery counts are incremented in the database, so simultaneous deliveries are no longer lost.
+- Deleting or anonymising a user's chat data (GDPR) now refreshes the message, member, reply and unread counts of the channels they were in, and removes threads left without messages.
+- `chat:prune` now also purges channels that were deleted longer ago than the retention window, and removes threads left without messages.
 
 ### Added
 - This changelog.
 - A "Chat" section on the user settings page (`/settings`). Members can turn the chat off for their account, choose between the drawer and the full page, mute the notification sound, opt out of `@here`/`@all` and stop chat mention emails. These preferences already existed but had no controls.
+- `php flarum chat:recount [--channel=ID ...]` recalculates the chat's counters (messages, members, thread replies, unread) from the database. Run it after editing the database by hand or after an import.
 
 ### Changed
 - README: the `composer.json` example for extensions that build on the chat now requires `^0.4`.

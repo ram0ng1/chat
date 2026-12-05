@@ -16,14 +16,15 @@ use Symfony\Component\Console\Input\InputOption;
 use Ramon\Chat\Channel;
 use Ramon\Chat\ChannelUser;
 use Ramon\Chat\Message;
-use Ramon\Chat\Service\UnreadTracker;
+use Ramon\Chat\Service\CounterRepair;
 use Ramon\Chat\Storage\UploadStorage;
 use Ramon\Chat\Thread;
 use Ramon\Chat\Upload;
 
 /**
- * Aplica a retenção de mensagens e remove uploads órfãos. Roda toda noite; é
- * destrutivo por natureza, por isso tem --dry-run.
+ * Aplica a retenção de mensagens, purga canais excluídos há mais tempo que a
+ * retenção e remove uploads órfãos. Roda toda noite; é destrutivo por natureza,
+ * por isso tem --dry-run.
  */
 class PruneChatCommand extends AbstractCommand
 {
@@ -44,7 +45,7 @@ class PruneChatCommand extends AbstractCommand
     public function __construct(
         protected SettingsRepositoryInterface $settings,
         protected UploadStorage $storage,
-        protected UnreadTracker $unread
+        protected CounterRepair $repair
     ) {
         parent::__construct();
     }
@@ -66,37 +67,80 @@ class PruneChatCommand extends AbstractCommand
         $channelDeleted = $this->pruneByType(Channel::TYPE_CATEGORY, $channelDays, $dryRun, $touched);
         $dmDeleted = $this->pruneByType(Channel::TYPE_DIRECT, $dmDays, $dryRun, $touched);
 
+        $channelsPurged = $this->purgeDeletedChannels(Channel::TYPE_CATEGORY, $channelDays, $dryRun)
+            + $this->purgeDeletedChannels(Channel::TYPE_DIRECT, $dmDays, $dryRun);
+
         $uploadsDeleted = $this->pruneOrphanedUploads($dryRun);
 
         // Contadores derivam da tabela de mensagens; sem recalcular, a lista
-        // mostraria uma última mensagem que não existe mais.
+        // mostraria uma última mensagem que não existe mais. Só apagou: basta
+        // recalcular as memberships que tinham não lidas. Tópicos que ficaram sem
+        // nenhuma mensagem saem.
+        $orphanedThreads = 0;
+
         if (! $dryRun && $touched !== []) {
-            Channel::query()
-                ->whereIn('id', array_keys($touched))
-                ->each(fn (Channel $channel) => $channel->refreshMetadata()->save());
-
-            // Tópicos e não lidas também derivam das mensagens.
-            Thread::query()
-                ->whereIn('channel_id', array_keys($touched))
-                ->each(fn (Thread $thread) => $thread->refreshMetadata()->save());
-
-            ChannelUser::query()
-                ->whereIn('channel_id', array_keys($touched))
-                ->whereNull('left_at')
-                ->where(fn ($query) => $query->where('unread_count', '>', 0)->orWhere('unread_mentions_count', '>', 0))
-                ->each(fn (ChannelUser $membership) => $this->unread->recalculate($membership)->save());
+            $orphanedThreads = $this->repair->repair(array_keys($touched), onlyPendingUnread: true)['orphanedThreads'];
         }
 
         $this->info(sprintf(
-            '%s %d channel message(s), %d direct message(s), %d orphaned upload(s) across %d channel(s).',
+            '%s %d channel message(s), %d direct message(s), %d orphaned upload(s) across %d channel(s); %d deleted channel(s) purged, %d empty thread(s) removed.',
             $dryRun ? 'Would delete' : 'Deleted',
             $channelDeleted,
             $dmDeleted,
             $uploadsDeleted,
-            count($touched)
+            count($touched),
+            $channelsPurged,
+            $orphanedThreads
         ));
 
         return 0;
+    }
+
+    /**
+     * Apaga de vez os canais excluídos há mais tempo que a retenção do tipo. A
+     * exclusão pela API é soft delete para a transcrição citada numa discussão de
+     * arquivo continuar legível; passada a janela, ela sairia pela retenção de
+     * qualquer forma. Retenção 0 ("guardar para sempre") também guarda os excluídos.
+     *
+     * Arquivos primeiro, como na poda de mensagens. O resto das linhas do canal cai
+     * pelas FKs em cascata; mensagens e tópicos saem explícitos porque o SQLite do
+     * Flarum não aplica FKs.
+     */
+    protected function purgeDeletedChannels(string $type, int $days, bool $dryRun): int
+    {
+        if ($days <= 0) {
+            return 0;
+        }
+
+        $channels = Channel::query()
+            ->where('type', $type)
+            ->whereNotNull('deleted_at')
+            ->where('deleted_at', '<', Carbon::now()->subDays($days))
+            ->pluck('id')
+            ->all();
+
+        if ($dryRun || $channels === []) {
+            return count($channels);
+        }
+
+        foreach ($channels as $channelId) {
+            Message::query()
+                ->where('channel_id', $channelId)
+                ->select('id')
+                ->chunkById(500, function ($messages) {
+                    $ids = $messages->pluck('id')->all();
+
+                    $this->deleteFilesFor($ids);
+
+                    Message::query()->whereIn('id', $ids)->delete();
+                });
+
+            Thread::query()->where('channel_id', $channelId)->delete();
+            ChannelUser::query()->where('channel_id', $channelId)->delete();
+            Channel::query()->whereKey($channelId)->delete();
+        }
+
+        return count($channels);
     }
 
     /**
