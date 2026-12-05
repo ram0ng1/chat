@@ -6,6 +6,16 @@ import app from 'flarum/forum/app';
  * o arquivo; a preferência do usuário de silenciar vence.
  */
 
+/** Valor de `ramon-chat.sound` que silencia; o padrão 'default' segue o fórum. */
+export const SOUND_OFF = 'off';
+
+/** Se o usuário silenciou o som. Aceita um `false` gravado por versões antigas. */
+export function soundMuted(): boolean {
+  const value: unknown = app.session.user?.preferences()?.['ramon-chat.sound'];
+
+  return value === SOUND_OFF || value === false;
+}
+
 /** Intervalo mínimo entre dois toques. */
 const THROTTLE_MS = 2000;
 
@@ -15,8 +25,9 @@ let loadedFor: string | null = null;
 
 /** Arquivo escolhido pelo admin, ou null com som desligado no fórum ou pelo usuário. */
 function chosen(): string | null {
-  // Ausente significa "seguir o fórum"; só um `false` explícito silencia.
-  if (app.session.user?.preferences()?.['ramon-chat.sound'] === false) return null;
+  // Ausente ou 'default' segue o fórum; só 'off' (ver /settings) silencia. A
+  // preferência é string no servidor, então comparar só com `false` nunca batia.
+  if (soundMuted()) return null;
 
   const setting = app.forum.attribute<string>('ramon-chat.notificationSound');
 

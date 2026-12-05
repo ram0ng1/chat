@@ -148,6 +148,27 @@ class Channel extends AbstractModel
         static::$config = $config;
     }
 
+    /**
+     * `status` é a única fonte do estado de arquivamento. As marcas
+     * (`archived_at`, `archived_by_id`, `archived_discussion_id`) descrevem só o
+     * arquivamento atual e valem a invariante `status = archived` ⇔
+     * `archived_at IS NOT NULL`, garantida aqui para qualquer caminho de escrita
+     * que passe pelo model. Antes cada caminho limpava à mão, e um esquecimento
+     * exigiu a migration 2026_10_05_000001 para corrigir os dados.
+     */
+    protected static function booted(): void
+    {
+        static::saving(function (self $channel) {
+            if ($channel->status !== self::STATUS_ARCHIVED) {
+                $channel->archived_at = null;
+                $channel->archived_by_id = null;
+                $channel->archived_discussion_id = null;
+            } elseif ($channel->archived_at === null) {
+                $channel->archived_at = Carbon::now();
+            }
+        });
+    }
+
     public static function build(
         string $type,
         ?string $name = null,

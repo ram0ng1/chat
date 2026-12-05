@@ -1,0 +1,98 @@
+# Changelog
+
+All notable changes to `ramon/chat` are documented here.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/) (pre-1.0: a minor bump may break).
+
+## [Unreleased]
+
+### Fixed
+- The "clean up releases" workflow no longer deletes published releases or their git tags. It only prunes old release drafts, so every tagged version stays installable from Packagist.
+- Muting the chat notification sound now works. The preference is stored as a string, and the client only checked for `false`, so it never matched.
+- Archiving a channel now behaves like posting a discussion by hand. The core `Started` and `Posted` events fire for the transcript, so tag counters, mentions, subscriptions, notifications and search pick it up. They, and `ChannelWasArchived`, fire after the database commit, so a failing listener can no longer undo the archive.
+- A channel's archive stamps (`archived_at`, `archived_by_id`, `archived_discussion_id`) now always follow its status: the model clears them whenever a channel leaves the archived state, whichever code path changes it.
+- Join, leave, add and invite notices, and the bot's "started a discussion" notice, now show the member's current name. They store the account id instead of a copy of the name, so a rename or a GDPR anonymisation reaches old notices too, and a deleted account shows as `[deleted]`. A migration converts existing notices; a name that matches no account is kept as it was.
+
+### Added
+- This changelog.
+- A "Chat" section on the user settings page (`/settings`). Members can turn the chat off for their account, choose between the drawer and the full page, mute the notification sound, opt out of `@here`/`@all` and stop chat mention emails. These preferences already existed but had no controls.
+
+### Changed
+- README: the `composer.json` example for extensions that build on the chat now requires `^0.4`.
+- `composer.json`: `flarum/flags`, `flarum/gdpr`, `flarum/audit` and `flarum/messages` are listed under `suggest`; `flarum/flags` is declared as an optional dependency so Flarum boots it first.
+- The Composer dist archive no longer ships the JS toolchain and static analysis config.
+- For extension developers: `chat_messages.system_data` stores `userId`/`actorId` instead of `username`/`actor`. The API and realtime payloads still carry `username`/`actor`, resolved when the message is shown (`Ramon\Chat\Service\SystemDataPresenter`).
+
+## [0.4.1] - 2026-11-02
+
+### Added
+- Start direct messages from the sidebar, and let admins choose who answers the profile "Send message" button when `flarum/messages` is also installed.
+
+## [0.4.0] - 2026-10-29
+
+### Fixed
+- Parallel joins and direct message starts no longer create duplicate memberships or conversations.
+- Concurrent messages are counted without losing increments.
+- Moving messages while someone is sending answers with a retry message instead of a server error.
+- Thread follow state is kept per reader.
+- A member's own messages and edits reach their other open tabs.
+- The rank membership index name fits MySQL when a table prefix is used.
+
+### Security
+- A webhook key is shown only in the response that created it.
+- Attachments stay off the public disk while the forum is closed to guests.
+- Channel ranks can no longer imitate forum staff badges.
+- The bot avatar URL goes through the chat protocol allowlist.
+
+## [0.3.4] - 2026-10-25
+
+### Added
+- Channels for everyone: auto-join channels include every member without a database row per user.
+
+### Fixed
+- Mention notifications respect individual channel access and skip people outside a direct conversation.
+- `@all` and `@here` are counted without listing every member.
+- Hidden members are left out of the member count.
+
+## [0.3.3] - 2026-10-18
+
+### Added
+- Reporting chat messages to moderators (with `flarum/flags`).
+
+### Fixed
+- No duplicate "Send a message" entry when `flarum/messages` is enabled.
+
+## [0.3.2] - 2026-10-07
+
+### Added
+- Webhooks can post as a chosen author.
+
+## [0.3.1] - 2026-10-06
+
+### Changed
+- Message sending uses the message model's connection for its transaction.
+
+## [0.3.0] - 2026-10-06
+
+### Added
+- Channel ownership: promotion notices, owner to owner transfer and succession.
+- Public attachments can be stored on `fof/upload`'s storage.
+- Every shared state change (archive, close, delete, unarchive) reaches members live.
+- The chat moves between header button, drawer and full screen page.
+
+### Changed
+- The forum loads the chat UI lazily (initial bundle 56.7 KB to 21.0 KB gzip).
+
+### Security
+- Upload privacy follows parent tags; includes are scoped; group mentions are gated; the realtime audience is filtered.
+- Channel creation, membership, announcements and archiving are hardened.
+
+Versions before 0.3.0 are listed on the [releases page](https://github.com/ram0ng1/chat/releases) and in the git tags.
+
+[Unreleased]: https://github.com/ram0ng1/chat/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/ram0ng1/chat/compare/v0.4.0...v0.4.1
+[0.4.0]: https://github.com/ram0ng1/chat/compare/v0.3.4...v0.4.0
+[0.3.4]: https://github.com/ram0ng1/chat/compare/v0.3.3...v0.3.4
+[0.3.3]: https://github.com/ram0ng1/chat/compare/v0.3.2...v0.3.3
+[0.3.2]: https://github.com/ram0ng1/chat/compare/v0.3.1...v0.3.2
+[0.3.1]: https://github.com/ram0ng1/chat/compare/v0.3.0...v0.3.1
+[0.3.0]: https://github.com/ram0ng1/chat/compare/v0.2.4...v0.3.0
