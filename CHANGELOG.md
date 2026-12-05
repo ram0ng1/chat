@@ -14,6 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Two tabs saving the same channel draft at once no longer create duplicate drafts. The unique index now covers channel drafts too (`coalesce(thread_id, 0)` stands in for the null `thread_id`: a virtual `thread_scope` column on MySQL, MariaDB and SQLite, an expression index on PostgreSQL, so PostgreSQL 10 and 11 keep working), and a migration keeps only the newest of any existing duplicates.
 - Deleting a tag no longer leaves its chat channels pointing at a tag that does not exist. They become private and unlinked, so members keep them and an admin can link them to another tag. A migration does the same for channels whose tag is already gone.
 - Database integrity: `chat_channel_rank_user` gets a primary key (needed by managed MySQL with `sql_require_primary_key`) and a foreign key that keeps its `channel_id` equal to the rank's channel. `chat_messages.webhook_id` and `chat_channels.archived_discussion_id` get foreign keys that clear the id when the webhook or discussion is deleted. Migrations fix the existing rows first, and all of them can be rolled back.
+- With `debug` on, every extension page in the admin panel crashed with `No module found for core:forum/app`. The shared message and thread models now import the common app (#68, thanks @rafaucau for the report and @karl-bullock for the fix).
 
 ### Added
 - This changelog.
