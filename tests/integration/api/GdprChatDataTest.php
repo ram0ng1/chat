@@ -226,7 +226,8 @@ class GdprChatDataTest extends TestCase
 
         $this->assertSame(['username' => 'Ghost', 'actor' => 'other'], $added);
         $this->assertSame('Ghost', $bot['username']);
-        $this->assertNull($bot['userId']);
+        // O id fica: o nome é lido ao mostrar, e a conta anonimizada já aparece assim.
+        $this->assertSame(self::MEMBER, $bot['userId']);
         $this->assertSame('Mine', $bot['title']);
         $this->assertSame(['username' => 'other'], $unrelated);
     }

@@ -1,11 +1,18 @@
-name: Limpar Releases Antigas
+name: Limpar rascunhos de release
+
+# Apaga apenas rascunhos de release (drafts) antigos, deixados pelo
+# release-drafter. Releases publicadas e tags git NUNCA são apagadas: num pacote
+# do Composer, a tag é a versão. Apagar a tag tira a versão do Packagist e quebra
+# quem fixou essa versão no composer.json.
 
 on:
   workflow_dispatch:
 
+permissions: {}
+
 jobs:
   cleanup:
-    name: Manter apenas as 5 últimas releases
+    name: Manter apenas o rascunho mais recente
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -15,47 +22,31 @@ jobs:
         with:
           egress-policy: audit
 
-      - name: Apagar releases antigas
+      - name: Apagar rascunhos antigos
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3  # v9.0.0
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
-            const KEEP = 5;
+            const KEEP_DRAFTS = 1;
 
             const releases = await github.paginate(
               github.rest.repos.listReleases,
               { owner: context.repo.owner, repo: context.repo.repo, per_page: 100 }
             );
 
-            // Sort by published_at descending (newest first)
-            releases.sort((a, b) => new Date(b.published_at) - new Date(a.published_at));
+            // Só rascunhos. Releases publicadas e pré-releases ficam, com as tags.
+            const drafts = releases
+              .filter((r) => r.draft)
+              .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
 
-            const toDelete = releases.slice(KEEP);
-
-            console.log(`Total de releases: ${releases.length}`);
-            console.log(`Mantendo as ${KEEP} mais recentes, apagando ${toDelete.length}`);
+            const toDelete = drafts.slice(KEEP_DRAFTS);
+            console.log(`Rascunhos: ${drafts.length}; apagando ${toDelete.length}`);
 
             for (const release of toDelete) {
-              console.log(`Apagando release: ${release.tag_name} (id: ${release.id})`);
-
-              // Delete the release
+              console.log(`Apagando rascunho: ${release.name || release.tag_name} (id: ${release.id})`);
               await github.rest.repos.deleteRelease({
                 owner: context.repo.owner,
                 repo: context.repo.repo,
                 release_id: release.id,
               });
-
-              // Delete the associated tag
-              try {
-                await github.rest.git.deleteRef({
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  ref: `tags/${release.tag_name}`,
-                });
-                console.log(`  Tag ${release.tag_name} apagada`);
-              } catch (e) {
-                console.log(`  Tag ${release.tag_name} não encontrada ou já apagada`);
-              }
             }
-
-            console.log('✅ Limpeza concluída!');

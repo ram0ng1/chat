@@ -12,6 +12,7 @@ namespace Ramon\Chat\Service;
 use Carbon\Carbon;
 use Flarum\Discussion\Discussion;
 use Flarum\Extension\ExtensionManager;
+use Flarum\Foundation\DispatchEventsTrait;
 use Flarum\Foundation\ValidationException;
 use Flarum\Locale\Translator;
 use Flarum\Post\CommentPost;
@@ -43,6 +44,8 @@ use Ramon\Chat\Message;
  */
 class ChannelArchiver
 {
+    use DispatchEventsTrait;
+
     /**
      * Mensagens por post: canal com dezenas de milhares de mensagens é dividido em respostas.
      */
@@ -95,7 +98,10 @@ class ChannelArchiver
             $this->assertMayPublish($channel, $actor, $existing);
         }
 
-        return Channel::query()->getConnection()->transaction(function () use ($channel, $actor, $existing, $title) {
+        /** @var CommentPost[] $posts */
+        $posts = [];
+
+        $discussion = Channel::query()->getConnection()->transaction(function () use ($channel, $actor, $existing, $title, &$posts) {
             $discussion = $existing ?? Discussion::start($title, $actor);
 
             if ($existing === null) {
@@ -133,6 +139,7 @@ class ChannelArchiver
                 $post->created_at = Carbon::now();
                 $post->setContentAttribute($body, $actor);
                 $post->save();
+                $posts[] = $post;
 
                 if ($isFirst) {
                     $discussion->setFirstPost($post);
@@ -151,10 +158,25 @@ class ChannelArchiver
             $channel->archived_by_id = $actor->id;
             $channel->save();
 
-            $this->events->dispatch(new ChannelWasArchived($channel, $discussion, $actor));
-
             return $discussion;
         });
+
+        // Só depois do commit, como o MessageDispatcher e os endpoints do core:
+        // um listener que falhe não desfaz o arquivamento, e nenhum listener vê
+        // uma discussão que um rollback apagaria.
+        //
+        // `Discussion::start()` levanta `Started` e cada `CommentPost` levanta
+        // `Posted` ao ser criado. Sem soltar esses eventos, tags (contadores),
+        // mentions, subscriptions e notificações não ficam sabendo da transcrição.
+        $this->dispatchEventsFor($discussion, $actor);
+
+        foreach ($posts as $post) {
+            $this->dispatchEventsFor($post, $actor);
+        }
+
+        $this->events->dispatch(new ChannelWasArchived($channel, $discussion, $actor));
+
+        return $discussion;
     }
 
     /**
@@ -168,10 +190,8 @@ class ChannelArchiver
     {
         $previous = $channel->status;
 
+        // As marcas de arquivo saem no `saving` do Channel, junto com o status.
         $channel->status = Channel::STATUS_CLOSED;
-        $channel->archived_discussion_id = null;
-        $channel->archived_at = null;
-        $channel->archived_by_id = null;
         $channel->save();
 
         $this->events->dispatch(new ChannelStatusChanged($channel, $previous, $actor));
