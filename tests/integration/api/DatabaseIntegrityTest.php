@@ -172,7 +172,9 @@ class DatabaseIntegrityTest extends TestCase
         if ($this->rollsBackSchemaChanges()) {
             $migration['down']($schema);
             $this->assertFalse($schema->hasColumn('chat_drafts', 'thread_scope'));
+            $this->assertFalse($schema->hasIndex('chat_drafts', 'chat_drafts_thread_scope_unique'));
             $migration['up']($schema);
+            $this->assertTrue($schema->hasIndex('chat_drafts', 'chat_drafts_thread_scope_unique'));
         }
     }
 

@@ -61,8 +61,9 @@ class Draft extends AbstractModel
     }
 
     /**
-     * Upsert do rascunho. O índice único usa `thread_scope` (`thread_id` ou 0), então
-     * vale também para o rascunho do canal (`thread_id` null).
+     * Upsert do rascunho. O índice único usa `coalesce(thread_id, 0)` (coluna
+     * `thread_scope`, ou expressão no PostgreSQL), então vale também para o
+     * rascunho do canal (`thread_id` null).
      */
     public static function store(User $user, Channel $channel, ?Thread $thread, ?string $content): ?static
     {
