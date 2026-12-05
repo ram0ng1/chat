@@ -10,11 +10,15 @@
 namespace Ramon\Chat\Tests\integration\api;
 
 use Carbon\Carbon;
+use Flarum\Discussion\Event\Started;
 use Flarum\Group\Group;
+use Flarum\Post\Event\Posted;
 use Flarum\Testing\integration\RetrievesAuthorizedUsers;
 use Flarum\Testing\integration\TestCase;
 use Psr\Http\Message\ResponseInterface;
+use Ramon\Chat\Channel;
 use Ramon\Chat\Event\ChannelModeratorChanged;
+use Ramon\Chat\Event\ChannelWasArchived;
 use Ramon\Chat\Event\ChannelStatusChanged;
 use Ramon\Chat\Tests\integration\FlushesCache;
 use Ramon\Chat\Tests\integration\ResetsVisibilityScopers;
@@ -196,6 +200,63 @@ class UnarchiveChannelTest extends TestCase
         $row = $this->row(self::CH_ARCHIVED);
         $this->assertSame('archived', $row->status);
         $this->assertNotNull($row->archived_discussion_id);
+    }
+
+    /**
+     * A transcrição vira discussão e posts como os do core: `Started` e `Posted`
+     * chegam aos listeners (tags, mentions, subscriptions, busca), e todos os
+     * eventos saem depois do commit, fora da transação.
+     */
+    public function test_archiving_releases_the_core_events_after_the_commit(): void
+    {
+        $levels = [];
+        $events = $this->app()->getContainer()->make('events');
+        $connection = $this->database();
+
+        foreach ([Started::class, Posted::class, ChannelWasArchived::class] as $class) {
+            $events->listen($class, function ($payload) use (&$levels, $connection) {
+                $this->dispatched[] = $payload;
+                $levels[] = $connection->transactionLevel();
+            });
+        }
+
+        $response = $this->send($this->request('POST', '/api/chat-channels/'.self::CH_CLOSED.'/archive', [
+            'authenticatedAs' => 1,
+            'json'            => ['data' => ['attributes' => ['title' => 'Transcript']]],
+        ]));
+
+        $this->assertSame(200, $response->getStatusCode(), (string) $response->getBody());
+
+        $classes = array_map(fn ($event) => $event::class, $this->dispatched);
+
+        $this->assertSame([Started::class, Posted::class, ChannelWasArchived::class], $classes);
+        // O flarum/testing envolve cada teste numa transação: a base não é zero.
+        $base = $connection->transactionLevel();
+        $this->assertSame([$base, $base, $base], $levels, 'no listener runs inside the archive transaction');
+
+        $row = $this->row(self::CH_CLOSED);
+        $this->assertSame($this->dispatched[0]->discussion->id, (int) $row->archived_discussion_id);
+    }
+
+    /**
+     * `status` é a fonte do estado; as marcas de arquivo acompanham pelo model,
+     * qualquer que seja o caminho de escrita.
+     */
+    public function test_the_model_keeps_the_archive_stamps_in_step_with_the_status(): void
+    {
+        $channel = Channel::query()->findOrFail(self::CH_ARCHIVED);
+        $channel->status = Channel::STATUS_OPEN;
+        $channel->save();
+
+        $row = $this->row(self::CH_ARCHIVED);
+        $this->assertNull($row->archived_at);
+        $this->assertNull($row->archived_by_id);
+        $this->assertNull($row->archived_discussion_id);
+
+        $channel->status = Channel::STATUS_ARCHIVED;
+        $channel->save();
+
+        $this->assertNotNull($this->row(self::CH_ARCHIVED)->archived_at, 'archived always carries archived_at');
     }
 
     public function test_promoting_answers_with_the_new_moderator_and_announces_it(): void
