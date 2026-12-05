@@ -51,15 +51,15 @@ class AnnounceMembershipChanges
         if ($event->acceptedInvite) {
             if ($event->invitedBy !== null) {
                 $this->announce($event->channel, 'user_accepted_invite', [
-                    'username' => $event->user->display_name,
-                    'actor'    => $event->invitedBy->display_name,
+                    'userId'  => (int) $event->user->id,
+                    'actorId' => (int) $event->invitedBy->id,
                 ]);
 
                 return;
             }
 
             $this->announce($event->channel, 'user_joined', [
-                'username' => $event->user->display_name,
+                'userId' => (int) $event->user->id,
             ]);
 
             return;
@@ -67,15 +67,15 @@ class AnnounceMembershipChanges
 
         if ($this->addedBySomeoneElse($event)) {
             $this->announce($event->channel, 'user_added', [
-                'username' => $event->user->display_name,
-                'actor'    => $event->actor->display_name,
+                'userId'  => (int) $event->user->id,
+                'actorId' => (int) $event->actor->id,
             ]);
 
             return;
         }
 
         $this->announce($event->channel, 'user_joined', [
-            'username' => $event->user->display_name,
+            'userId' => (int) $event->user->id,
         ]);
     }
 
@@ -88,7 +88,7 @@ class AnnounceMembershipChanges
         }
 
         $this->announce($event->channel, 'user_left', [
-            'username' => $event->user->display_name,
+            'userId' => (int) $event->user->id,
         ]);
     }
 
@@ -103,7 +103,7 @@ class AnnounceMembershipChanges
     }
 
     /**
-     * @param  array<string, string>  $data
+     * @param  array<string, int>  $data  ids, não nomes (ver SystemDataPresenter)
      */
     protected function announce(Channel $channel, string $key, array $data): void
     {
