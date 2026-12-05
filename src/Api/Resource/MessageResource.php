@@ -41,6 +41,7 @@ use Ramon\Chat\MessageRevision;
 use Ramon\Chat\Service\ActionThrottle;
 use Ramon\Chat\Service\ChannelRanks;
 use Ramon\Chat\Service\MessageDispatcher;
+use Ramon\Chat\Service\SystemDataPresenter;
 use Ramon\Chat\Thread;
 use Tobyz\JsonApiServer\Context as OriginalContext;
 use Tobyz\JsonApiServer\Exception\ForbiddenException;
@@ -57,7 +58,8 @@ class MessageResource extends AbstractDatabaseResource
         protected MentionResolver $mentions,
         protected LoggerInterface $log,
         protected ActionThrottle $throttle,
-        protected ChannelRanks $ranks
+        protected ChannelRanks $ranks,
+        protected SystemDataPresenter $systemData
     ) {
     }
 
@@ -532,7 +534,10 @@ class MessageResource extends AbstractDatabaseResource
 
             Schema\Str::make('type'),
             Schema\Str::make('systemKey')->nullable(),
-            Schema\Arr::make('systemData')->nullable(),
+            // Ids guardados, nomes resolvidos agora (ver SystemDataPresenter).
+            Schema\Arr::make('systemData')
+                ->nullable()
+                ->get(fn (Message $m) => $this->systemData->present($m)),
 
             Schema\Integer::make('number')->nullable(),
             Schema\Integer::make('channelId'),
