@@ -97,8 +97,8 @@ class AnnounceDiscussions
                         'title' => $discussion->title,
                         // O id, não a URL: uma URL gravada agora não sobreviveria a uma troca de endereço.
                         'discussionId' => (int) $discussion->id,
-                        'username' => $event->actor?->display_name,
-                        'userId'   => $event->actor?->id !== null ? (int) $event->actor->id : null,
+                        // Só o id: o nome é lido ao mostrar (SystemDataPresenter).
+                        'userId'   =>$event->actor?->id !== null ? (int) $event->actor->id : null,
 
                         // Snapshot, não leitura ao vivo: o aviso registra o que foi publicado, e ler
                         // ao vivo custaria uma consulta por aviso a cada rolagem.

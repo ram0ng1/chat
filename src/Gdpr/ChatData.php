@@ -235,10 +235,13 @@ class ChatData extends Type
     }
 
     /**
-     * Mensagens de sistema e de bot guardam o nome exibido em `system_data`, não o
-     * id, para ler igual após renomear. Por isso casa pelo nome atual, antes de o
-     * flarum/gdpr renomear a conta (o tipo dele roda por último).
+     * Mensagens de sistema e de bot guardam ids em `system_data` e o nome é lido ao
+     * mostrar (SystemDataPresenter): conta anonimizada ou apagada já aparece assim,
+     * sem nada a reescrever aqui.
      *
+     * Sobra o legado: payloads de antes da migration 2026_12_05_000000 cujo nome não
+     * casou com nenhuma conta continuam com o nome gravado. Esses casam pelo nome
+     * atual, antes de o flarum/gdpr renomear a conta (o tipo dele roda por último).
      * A consulta filtra por um trecho do JSON; quem decide é a comparação exata no PHP.
      */
     protected function scrubNarration(): void
@@ -253,7 +256,6 @@ class ChatData extends Type
         }
 
         $replacement = $this->anonymousName();
-        $userId = (int) $this->user->id;
         $fragments = array_map(fn (string $name) => $this->likeFragment($name), $names);
 
         $query = Message::query()
@@ -261,16 +263,14 @@ class ChatData extends Type
             ->whereNotNull('system_data');
 
         if (! in_array(null, $fragments, true)) {
-            $query->where(function ($query) use ($fragments, $userId) {
+            $query->where(function ($query) use ($fragments) {
                 foreach ($fragments as $fragment) {
                     $query->orWhere('system_data', 'like', '%'.$fragment.'%');
                 }
-
-                $query->orWhere('system_data', 'like', '%"userId":'.$userId.'%');
             });
         }
 
-        $query->chunkById(200, function ($messages) use ($names, $replacement, $userId) {
+        $query->chunkById(200, function ($messages) use ($names, $replacement) {
             foreach ($messages as $message) {
                 $data = $message->system_data;
 
@@ -285,12 +285,6 @@ class ChatData extends Type
                         $data[$key] = $replacement;
                         $changed = true;
                     }
-                }
-
-                if (isset($data['userId']) && (int) $data['userId'] === $userId) {
-                    $data['userId'] = null;
-                    $data['username'] = $replacement;
-                    $changed = true;
                 }
 
                 if ($changed) {

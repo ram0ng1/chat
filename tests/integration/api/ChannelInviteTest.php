@@ -14,6 +14,8 @@ use Flarum\Group\Group;
 use Flarum\Testing\integration\RetrievesAuthorizedUsers;
 use Flarum\Testing\integration\TestCase;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use Ramon\Chat\Message;
+use Ramon\Chat\Service\SystemDataPresenter;
 use Ramon\Chat\Tests\integration\FlushesCache;
 use Ramon\Chat\Tests\integration\ResetsVisibilityScopers;
 
@@ -540,13 +542,20 @@ class ChannelInviteTest extends TestCase
     /** @return array<string, string> */
     private function systemDataIn(int $channel): array
     {
-        $raw = $this->database()->table('chat_messages')
+        $message = Message::query()
             ->where('channel_id', $channel)
             ->where('type', 'system')
             ->orderBy('id')
-            ->value('system_data');
+            ->firstOrFail();
 
-        $data = json_decode((string) $raw, true) ?: [];
+        // Gravado só com ids; o nome é lido ao mostrar.
+        $this->assertArrayNotHasKey('username', $message->system_data);
+        $this->assertArrayNotHasKey('actor', $message->system_data);
+
+        $data = array_intersect_key(
+            $this->app()->getContainer()->make(SystemDataPresenter::class)->present($message) ?? [],
+            ['username' => true, 'actor' => true]
+        );
         ksort($data);
 
         return $data;
