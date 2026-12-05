@@ -21,6 +21,7 @@ use Ramon\Chat\MessageFlag;
  */
 class MessageFlagSearcher extends AbstractSearcher
 {
+    #[\Override]
     public function getQuery(User $actor): Builder
     {
         // Em comandos separados: `select` e `whereRaw` são tipados como retornando

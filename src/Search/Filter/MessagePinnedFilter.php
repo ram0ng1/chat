@@ -21,11 +21,13 @@ use Flarum\Search\SearchState;
  */
 class MessagePinnedFilter implements FilterInterface
 {
+    #[\Override]
     public function getFilterKey(): string
     {
         return 'pinned';
     }
 
+    #[\Override]
     public function filter(SearchState $state, string|array $value, bool $negate): void
     {
         $wanted = filter_var(

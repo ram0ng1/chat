@@ -22,11 +22,13 @@ use Flarum\Search\SearchState;
  */
 class ChannelStatusFilter implements FilterInterface
 {
+    #[\Override]
     public function getFilterKey(): string
     {
         return 'status';
     }
 
+    #[\Override]
     public function filter(SearchState $state, string|array $value, bool $negate): void
     {
         $values = array_values(array_intersect((array) $value, ['open', 'closed', 'archived']));

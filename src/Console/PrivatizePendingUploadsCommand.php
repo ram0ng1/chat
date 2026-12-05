@@ -36,6 +36,7 @@ class PrivatizePendingUploadsCommand extends AbstractCommand
         parent::__construct();
     }
 
+    #[\Override]
     protected function configure(): void
     {
         $this
@@ -43,6 +44,7 @@ class PrivatizePendingUploadsCommand extends AbstractCommand
             ->setDescription('Finish moving chat attachments that should be private onto the private disk.');
     }
 
+    #[\Override]
     protected function fire(): int
     {
         $remote = $this->queueRemote();

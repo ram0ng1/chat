@@ -16,6 +16,7 @@ use Ramon\Chat\Thread;
 
 class ThreadSearcher extends AbstractSearcher
 {
+    #[\Override]
     public function getQuery(User $actor): Builder
     {
         return Thread::whereVisibleTo($actor)->select('chat_threads.*');

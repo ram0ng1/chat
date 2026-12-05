@@ -29,11 +29,13 @@ class ChatMentionBlueprint implements BlueprintInterface, MailableInterface
     ) {
     }
 
+    #[\Override]
     public function getSubject(): ?AbstractModel
     {
         return $this->message;
     }
 
+    #[\Override]
     public function getFromUser(): ?User
     {
         return $this->message->user;
@@ -42,6 +44,7 @@ class ChatMentionBlueprint implements BlueprintInterface, MailableInterface
     /**
      * Leva o suficiente para renderizar na lista sem carregar o canal.
      */
+    #[\Override]
     public function getData(): array
     {
         return [
@@ -51,11 +54,13 @@ class ChatMentionBlueprint implements BlueprintInterface, MailableInterface
         ];
     }
 
+    #[\Override]
     public static function getType(): string
     {
         return 'chatMention';
     }
 
+    #[\Override]
     public static function getSubjectModel(): string
     {
         return Message::class;
@@ -64,6 +69,7 @@ class ChatMentionBlueprint implements BlueprintInterface, MailableInterface
     /**
      * O Flarum espera as duas views; o NotificationMailer renderiza o par.
      */
+    #[\Override]
     public function getEmailViews(): array
     {
         return [
@@ -72,6 +78,7 @@ class ChatMentionBlueprint implements BlueprintInterface, MailableInterface
         ];
     }
 
+    #[\Override]
     public function getEmailSubject(TranslatorInterface $translator): string
     {
         return $translator->trans('ramon-chat.email.mentioned.subject', [

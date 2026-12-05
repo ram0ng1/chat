@@ -28,16 +28,19 @@ class OwnershipTransferDeclinedBlueprint implements AlertableInterface, Blueprin
     ) {
     }
 
+    #[\Override]
     public function getSubject(): ?AbstractModel
     {
         return $this->channel;
     }
 
+    #[\Override]
     public function getFromUser(): ?User
     {
         return $this->decliner;
     }
 
+    #[\Override]
     public function getData(): array
     {
         return [
@@ -46,11 +49,13 @@ class OwnershipTransferDeclinedBlueprint implements AlertableInterface, Blueprin
         ];
     }
 
+    #[\Override]
     public static function getType(): string
     {
         return 'chatOwnershipTransferDeclined';
     }
 
+    #[\Override]
     public static function getSubjectModel(): string
     {
         return Channel::class;

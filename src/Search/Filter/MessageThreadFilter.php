@@ -20,11 +20,13 @@ use Flarum\Search\SearchState;
  */
 class MessageThreadFilter implements FilterInterface
 {
+    #[\Override]
     public function getFilterKey(): string
     {
         return 'thread';
     }
 
+    #[\Override]
     public function filter(SearchState $state, string|array $value, bool $negate): void
     {
         $threadId = (int) (is_array($value) ? reset($value) : $value);

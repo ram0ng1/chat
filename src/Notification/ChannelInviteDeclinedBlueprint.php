@@ -26,11 +26,13 @@ class ChannelInviteDeclinedBlueprint implements AlertableInterface, BlueprintInt
     ) {
     }
 
+    #[\Override]
     public function getSubject(): ?AbstractModel
     {
         return $this->channel;
     }
 
+    #[\Override]
     public function getFromUser(): ?User
     {
         return $this->decliner;
@@ -40,6 +42,7 @@ class ChannelInviteDeclinedBlueprint implements AlertableInterface, BlueprintInt
      * Só ids e o nome; o nome vai junto porque quem saiu de um canal privado não
      * consegue lê-lo pela lista de notificações.
      */
+    #[\Override]
     public function getData(): array
     {
         return [
@@ -49,11 +52,13 @@ class ChannelInviteDeclinedBlueprint implements AlertableInterface, BlueprintInt
         ];
     }
 
+    #[\Override]
     public static function getType(): string
     {
         return 'chatChannelInviteDeclined';
     }
 
+    #[\Override]
     public static function getSubjectModel(): string
     {
         return Channel::class;

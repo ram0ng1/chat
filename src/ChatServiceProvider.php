@@ -20,6 +20,7 @@ use Ramon\Chat\Service\RateLimiter;
 
 class ChatServiceProvider extends AbstractServiceProvider
 {
+    #[\Override]
     public function register(): void
     {
         // O RateLimiter precisa do Store cru; o Flarum registra um Repository.

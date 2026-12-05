@@ -32,6 +32,7 @@ class PruneChatCommand extends AbstractCommand
      */
     protected const ORPHAN_GRACE_HOURS = 24;
 
+    #[\Override]
     protected function configure(): void
     {
         $this
@@ -48,6 +49,7 @@ class PruneChatCommand extends AbstractCommand
         parent::__construct();
     }
 
+    #[\Override]
     protected function fire(): int
     {
         $dryRun = (bool) $this->input->getOption('dry-run');

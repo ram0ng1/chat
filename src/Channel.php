@@ -156,6 +156,7 @@ class Channel extends AbstractModel
      * que passe pelo model. Antes cada caminho limpava à mão, e um esquecimento
      * exigiu a migration 2026_10_05_000001 para corrigir os dados.
      */
+    #[\Override]
     protected static function booted(): void
     {
         static::saving(function (self $channel) {

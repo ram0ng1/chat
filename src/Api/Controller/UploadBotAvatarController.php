@@ -29,6 +29,7 @@ class UploadBotAvatarController extends UploadImageController
 
     private string $resolvedExtension = 'webp';
 
+    #[\Override]
     protected function makeImage(UploadedFileInterface $file): EncodedImageInterface
     {
         // Quadrado e pequeno: aparece a 34px no stream, e o original custaria
@@ -48,6 +49,7 @@ class UploadBotAvatarController extends UploadImageController
         return $image->toWebp();
     }
 
+    #[\Override]
     protected function fileExtension(ServerRequestInterface $request, UploadedFileInterface $file): string
     {
         return $this->resolvedExtension;

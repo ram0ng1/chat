@@ -20,6 +20,7 @@ use Ramon\Chat\Message;
  */
 class MessageSearcher extends AbstractSearcher
 {
+    #[\Override]
     public function getQuery(User $actor): Builder
     {
         return Message::whereVisibleTo($actor)
