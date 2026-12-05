@@ -44,11 +44,13 @@ class ErnestDefoeCalendar implements CalendarEvents
     ) {
     }
 
+    #[\Override]
     public function available(): bool
     {
         return $this->extensions->isEnabled(self::EXTENSION);
     }
 
+    #[\Override]
     public function title(int $eventId): ?string
     {
         $row = $this->row($eventId);
@@ -56,6 +58,7 @@ class ErnestDefoeCalendar implements CalendarEvents
         return $row === null ? null : (string) $row->title;
     }
 
+    #[\Override]
     public function intervals(int $eventId, Carbon $from, Carbon $to): ?array
     {
         $row = $this->row($eventId);
@@ -93,6 +96,7 @@ class ErnestDefoeCalendar implements CalendarEvents
         return $intervals;
     }
 
+    #[\Override]
     public function upcoming(Carbon $from, string $query, int $limit): array
     {
         if (! $this->available()) {
