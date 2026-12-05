@@ -44,6 +44,7 @@ use Ramon\Chat\ChannelUser;
 use Ramon\Chat\Message;
 use Ramon\Chat\MessageFlag;
 use Ramon\Chat\Service\ChannelRanks;
+use Ramon\Chat\Service\SystemDataPresenter;
 use Ramon\Chat\Thread;
 use Ramon\Chat\Upload;
 
@@ -103,7 +104,8 @@ class BroadcastListener
     public function __construct(
         protected ChatBroadcaster $broadcaster,
         protected LoggerInterface $log,
-        protected ChannelRanks $ranks
+        protected ChannelRanks $ranks,
+        protected SystemDataPresenter $systemData
     ) {
     }
 
@@ -602,8 +604,9 @@ class BroadcastListener
             'type'        => $message->type,
             'systemKey'   => $message->system_key,
 
-            // Os placeholders que a tradução da mensagem de sistema interpola.
-            'systemData'  => $message->system_data,
+            // Os placeholders que a tradução da mensagem de sistema interpola, com
+            // os nomes resolvidos a partir dos ids, igual ao MessageResource.
+            'systemData'  => $this->systemData->present($message),
             'contentHtml' => $deleted || $message->isSystem() ? null : $this->contentHtml($message),
             'createdAt'   => $message->created_at?->toIso8601String(),
             'editedAt'    => $message->edited_at?->toIso8601String(),
