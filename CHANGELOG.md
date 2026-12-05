@@ -7,9 +7,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 - The "clean up releases" workflow no longer deletes published releases or their git tags. It only prunes old release drafts, so every tagged version stays installable from Packagist.
+- Muting the chat notification sound now works. The preference is stored as a string, and the client only checked for `false`, so it never matched.
 
 ### Added
 - This changelog.
+- A "Chat" section on the user settings page (`/settings`). Members can turn the chat off for their account, choose between the drawer and the full page, mute the notification sound, opt out of `@here`/`@all` and stop chat mention emails. These preferences already existed but had no controls.
 
 ### Changed
 - README: the `composer.json` example for extensions that build on the chat now requires `^0.4`.
