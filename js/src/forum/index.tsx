@@ -35,6 +35,7 @@ import ChatPageResolver from './resolvers/ChatPageResolver';
 import bindFlagsIntegration from './utils/flagsIntegration';
 import { loadChatUi } from './utils/lazy';
 import { startDirect } from './utils/startDirect';
+import { bindSettingsPage } from './utils/settingsPage';
 
 export { default as extend } from './extend';
 
@@ -197,6 +198,9 @@ app.initializers.add('ramon-chat', () => {
       });
     }
   });
+
+  // ── Preferências do usuário em /settings ──
+  bindSettingsPage();
 
   // ── Botão do header ──
   extend(HeaderSecondary.prototype, 'items', function (items) {
