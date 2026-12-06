@@ -42,6 +42,9 @@ class MessageTextFilter extends AbstractFulltextFilter
      */
     private const MYSQL_MIN_TOKEN = 3;
 
+    /** `LIKE` com `!` como escape: o SQLite não tem escape padrão. */
+    private const LIKE_ESCAPED = "content like ? escape '!'";
+
     public function __construct(
         protected SettingsRepositoryInterface $settings
     ) {
@@ -87,7 +90,8 @@ class MessageTextFilter extends AbstractFulltextFilter
         // SQL literal, sem nada interpolado (regra do Semgrep do projeto). A coluna
         // vai sem tabela: a query do MessageSearcher só lê `chat_messages`, sem
         // join, então `content` não é ambíguo, e o prefixo de tabela não importa.
-        $state->getQuery()->whereRaw("content like ? escape '!'", [$like]);
+        // O valor entra por binding logo em seguida, na mesma posição do `?`.
+        $state->getQuery()->whereRaw(self::LIKE_ESCAPED)->addBinding($like, 'where');
 
         $this->newestFirst($state);
     }
