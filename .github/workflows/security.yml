@@ -36,7 +36,8 @@ jobs:
       # SARIF — a etapa de upload então falhava com "Path does not exist".
       # 1.163.0 roda as 22 regras e gera o arquivo (verificado localmente:
       # `semgrep --validate` => 0 erros; `semgrep scan` => SARIF de 19 achados).
-      image: semgrep/semgrep:1.163.0
+      # Fixada por digest, como as actions por SHA: a tag pode ser republicada.
+      image: semgrep/semgrep:1.163.0@sha256:7cad2bc2d1e44f87f0bf4be6d1fa23aa90fb72015bebc89fb91385d813987a03
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1

@@ -10,12 +10,16 @@ concurrency:
   group: sync-branches
   cancel-in-progress: false
 
+# default-deny; o job declara o que precisa.
+permissions: {}
+
 jobs:
   sync:
     name: Sincronizar branches com main
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      pull-requests: read   # descobrir quem abriu o PR de cada branch
     steps:
       - name: Harden runner
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c  # v2.23.0
@@ -34,8 +38,18 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
 
       - name: Sincronizar branches com main
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
         run: |
           git fetch --all
+
+          # Branches com PR aberto por outra pessoa não recebem merge da main:
+          # o branch é de quem abriu o PR, e um push nosso mexe no trabalho
+          # dela. O autor atualiza pelo botão "Update branch" quando quiser.
+          FOREIGN=$(gh api --paginate "repos/$REPO/pulls?state=open&per_page=100" \
+            --jq ".[] | select(.head.repo.full_name == \"$REPO\" and .user.login != \"$OWNER\") | .head.ref")
 
           BRANCHES=$(git branch -r \
             | grep -v 'HEAD' \
@@ -47,6 +61,11 @@ jobs:
             | tr -d ' ')
 
           for branch in $BRANCHES; do
+            if printf '%s\n' "$FOREIGN" | grep -qxF -- "$branch"; then
+              echo "⏭  '$branch' é de um PR aberto por outra pessoa — pulando"
+              continue
+            fi
+
             echo "▶ Sincronizando branch: $branch"
 
             git checkout -B "$branch" "origin/$branch"
