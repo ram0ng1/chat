@@ -112,8 +112,8 @@
 
 .ChatChannelInfo-member-ranks {
   flex-shrink: 0;
-  color: var(--avocado-muted-icon);
-  transition: color var(--avocado-t-fast);
+  color: var(--chat-muted-icon);
+  transition: color var(--chat-t-fast);
 
   &:hover:not(:disabled),
   &:focus-visible,
@@ -129,9 +129,9 @@
   gap: @chat-space-xs @chat-space-sm;
   margin: 0 @chat-space-xs @chat-space-sm 38px;
   padding: @chat-space-sm @chat-space-md;
-  border: 1px solid var(--avocado-border-soft);
+  border: 1px solid var(--chat-border-soft);
   border-radius: @chat-radius-sm;
-  background: var(--avocado-surface-1);
+  background: var(--chat-surface-1);
 
   .helpText {
     margin: 0;
@@ -146,7 +146,7 @@
   border-radius: 999px;
   cursor: pointer;
   font-size: @chat-font-label;
-  transition: background var(--avocado-t-fast);
+  transition: background var(--chat-t-fast);
 
   &:hover {
     background: var(--control-bg);
@@ -173,7 +173,7 @@
     margin: 0;
     padding: 0;
     list-style: none;
-    border: 1px solid var(--avocado-border-soft);
+    border: 1px solid var(--chat-border-soft);
     border-radius: @chat-radius-sm;
     overflow: hidden;
   }
@@ -184,7 +184,7 @@
     padding: 6px @chat-space-xs 6px @chat-space-md;
 
     & + & {
-      border-top: 1px solid var(--avocado-border-soft);
+      border-top: 1px solid var(--chat-border-soft);
     }
 
     &:hover {
@@ -210,7 +210,7 @@
     flex: 1;
     min-width: 0;
     font-size: 12px;
-    color: var(--avocado-muted-label);
+    color: var(--chat-muted-label);
   }
 
   &-chip {
@@ -228,11 +228,11 @@
     flex-shrink: 0;
 
     .Button--icon {
-      color: var(--avocado-muted-icon);
+      color: var(--chat-muted-icon);
 
       &:hover:not(:disabled),
       &:focus-visible {
-        color: var(--avocado-text-dark);
+        color: var(--chat-text-dark);
       }
     }
   }
@@ -245,7 +245,7 @@
   &-empty {
     margin: @chat-space-md 0 0;
     font-size: 13px;
-    color: var(--avocado-muted-label);
+    color: var(--chat-muted-label);
   }
 
   &-footer {
@@ -256,16 +256,16 @@
   &-editor {
     margin-bottom: @chat-space-lg;
     padding: @chat-space-md @chat-space-lg @chat-space-lg;
-    border: 1px solid var(--avocado-border-soft);
+    border: 1px solid var(--chat-border-soft);
     border-radius: @chat-radius-sm;
-    background: var(--avocado-surface-1);
+    background: var(--chat-surface-1);
   }
 
   &-editorTitle {
     margin-bottom: @chat-space-md;
     font-size: @chat-font-label;
     font-weight: 800;
-    color: var(--avocado-text-dark);
+    color: var(--chat-text-dark);
   }
 
   &-fields {
@@ -303,7 +303,7 @@
     font-weight: 900;
     letter-spacing: 1.1px;
     text-transform: uppercase;
-    color: var(--avocado-muted-label);
+    color: var(--chat-muted-label);
   }
 
   &-color,
@@ -316,7 +316,7 @@
     width: 40px;
     height: 36px;
     padding: 2px;
-    border: 1px solid var(--avocado-border-soft);
+    border: 1px solid var(--chat-border-soft);
     border-radius: @chat-radius-sm;
     background: var(--body-bg);
     cursor: pointer;
@@ -337,9 +337,9 @@
     flex-shrink: 0;
     width: 36px;
     height: 36px;
-    border: 1px solid var(--avocado-border-soft);
+    border: 1px solid var(--chat-border-soft);
     border-radius: @chat-radius-sm;
-    color: var(--avocado-text-dark);
+    color: var(--chat-text-dark);
     background: var(--body-bg);
   }
 
@@ -358,7 +358,7 @@
       grid-template-columns: 1fr;
     }
 
-    border: 1px solid var(--avocado-border-soft);
+    border: 1px solid var(--chat-border-soft);
     border-radius: @chat-radius-sm;
     overflow: hidden;
   }

@@ -45,12 +45,12 @@
   max-height: ~"calc(100vh - 80px)";
 
   background: var(--body-bg);
-  border: 1px solid var(--avocado-border-subtle);
+  border: 1px solid var(--chat-border-subtle);
   border-bottom: 0;
   border-radius: @chat-radius-md @chat-radius-md 0 0;
-  box-shadow: var(--shadow-lifted);
+  box-shadow: var(--chat-shadow-lifted);
 
-  transition: height var(--avocado-t-medium);
+  transition: height var(--chat-t-medium);
 
   &--collapsed {
     height: @chat-drawer-collapsed;
@@ -68,7 +68,7 @@
     flex-shrink: 0;
     height: @chat-drawer-collapsed;
     padding: 0 8px 0 14px;
-    border-bottom: 1px solid var(--avocado-border-soft);
+    border-bottom: 1px solid var(--chat-border-soft);
     cursor: pointer;
   }
 
@@ -78,7 +78,7 @@
     min-width: 0;
     font-size: @chat-font-label;
     font-weight: 800;
-    color: var(--avocado-text-dark);
+    color: var(--chat-text-dark);
   }
 
   // Com canal aberto o título é um botão que abre os detalhes, como no header da
@@ -113,7 +113,7 @@
     width: 20px;
     font-size: 14px;
     line-height: 1;
-    color: var(--avocado-muted-icon);
+    color: var(--chat-muted-icon);
   }
 
   &-actions {
@@ -127,7 +127,7 @@
     display: flex;
     margin-right: 4px;
     padding-right: 4px;
-    border-right: 1px solid var(--avocado-border-soft);
+    border-right: 1px solid var(--chat-border-soft);
 
     // Alinhado à direita: o toggle fica a quatro controles da borda de um painel de
     // 320px, e o alinhamento padrão do Flarum faria o menu vazar.
@@ -157,7 +157,7 @@
   // Livre do composer, que o core fixa embaixo, e da faixa do home indicator.
   bottom: ~"calc(16px + env(safe-area-inset-bottom, 0px))";
 
-  z-index: var(--avocado-z-dropdown);
+  z-index: var(--chat-z-dropdown);
 
   &-button {
     position: relative;
@@ -172,9 +172,9 @@
     background: var(--primary-color);
     color: var(--body-bg);
     font-size: 22px;
-    box-shadow: var(--shadow-lifted);
+    box-shadow: var(--chat-shadow-lifted);
     cursor: pointer;
-    transition: transform var(--avocado-t-fast);
+    transition: transform var(--chat-t-fast);
 
     &:active {
       transform: scale(0.94);
@@ -216,7 +216,7 @@
     border-radius: 50%;
     background: var(--body-bg) !important;
     color: var(--muted-color) !important;
-    box-shadow: var(--shadow-lifted);
+    box-shadow: var(--chat-shadow-lifted);
     font-size: 11px;
     line-height: 24px;
   }
@@ -287,7 +287,7 @@ body.ChatFullPage {
   justify-content: center;
   padding: @chat-space-xl @chat-space-lg;
   font-size: @chat-font-label;
-  color: var(--avocado-muted-label);
+  color: var(--chat-muted-label);
   text-align: center;
 
   i {
@@ -324,7 +324,7 @@ body.ChatFullPage {
   flex-direction: column;
   flex-shrink: 0;
   width: @chat-sidebar-width;
-  border-right: 1px solid var(--avocado-border-soft);
+  border-right: 1px solid var(--chat-border-soft);
   background: var(--body-bg);
 
   &-top {
@@ -333,7 +333,7 @@ body.ChatFullPage {
     gap: 2px;
     flex-shrink: 0;
     padding: 10px 8px;
-    border-bottom: 1px solid var(--avocado-border-soft);
+    border-bottom: 1px solid var(--chat-border-soft);
   }
 
   // Links "Minhas threads" e "Busca" acima da lista. Navegação, não conteúdo: mais
@@ -345,15 +345,15 @@ body.ChatFullPage {
     border-radius: @chat-radius-sm;
     font-size: @chat-font-label;
     font-weight: 600;
-    color: var(--avocado-muted-label);
+    color: var(--chat-muted-label);
     background: none;
     border: 0;
     cursor: pointer;
-    transition: background var(--avocado-t-fast), color var(--avocado-t-fast);
+    transition: background var(--chat-t-fast), color var(--chat-t-fast);
 
     &:hover {
       background: var(--chat-row-hover-bg);
-      color: var(--avocado-text-dark);
+      color: var(--chat-text-dark);
     }
 
     // Indica em que tela o usuário está.
@@ -361,7 +361,7 @@ body.ChatFullPage {
       // Cor forte do texto, não a de destaque: `--primary-color` sobre o fundo
       // selecionado ficava mais apagado que os inativos no tema escuro. Combina com as
       // linhas de canal abaixo.
-      color: var(--avocado-text-dark);
+      color: var(--chat-text-dark);
       background: var(--chat-row-selected-bg);
       font-weight: 800;
     }
@@ -410,7 +410,7 @@ body.ChatFullPage {
     font-weight: 900;
     letter-spacing: 1.1px;
     text-transform: uppercase;
-    color: var(--avocado-muted-label);
+    color: var(--chat-muted-label);
 
     // Só o primeiro vai para a direita; o gap do mixin de linha separa os demais.
     // O Tooltip do Flarum envolve o botão, então a regra vale para os dois.
@@ -427,7 +427,7 @@ body.ChatFullPage {
     }
 
     &-action {
-      color: var(--avocado-muted-icon);
+      color: var(--chat-muted-icon);
       background: none;
       border: 0;
       cursor: pointer;
@@ -435,7 +435,7 @@ body.ChatFullPage {
       border-radius: 4px;
 
       &:hover {
-        color: var(--avocado-text-dark);
+        color: var(--chat-text-dark);
         background: var(--chat-row-hover-bg);
       }
     }
@@ -503,8 +503,8 @@ body.ChatFullPage {
   background: none;
   cursor: pointer;
   text-align: left;
-  color: var(--avocado-text-dark);
-  transition: background var(--avocado-t-fast);
+  color: var(--chat-text-dark);
+  transition: background var(--chat-t-fast);
 
   &:hover {
     background: var(--chat-row-hover-bg);
@@ -524,7 +524,7 @@ body.ChatFullPage {
     .chat-flex-center();
     width: 20px;
     flex-shrink: 0;
-    color: var(--avocado-muted-icon);
+    color: var(--chat-muted-icon);
     font-size: 14px;
   }
 
@@ -539,8 +539,8 @@ body.ChatFullPage {
     min-width: 18px;
     padding: 1px 5px;
     border-radius: @chat-radius-pill;
-    background: var(--avocado-surface-1);
-    color: var(--avocado-muted-label);
+    background: var(--chat-surface-1);
+    color: var(--chat-muted-label);
     font-size: 11px;
     font-weight: 800;
     text-align: center;
@@ -615,7 +615,7 @@ body.ChatFullPage {
     flex-shrink: 0;
     height: @chat-header-height;
     padding: 0 12px;
-    border-bottom: 1px solid var(--avocado-border-soft);
+    border-bottom: 1px solid var(--chat-border-soft);
     background: var(--body-bg);
   }
 
@@ -639,7 +639,7 @@ body.ChatFullPage {
     cursor: pointer;
     font-size: 15px;
     font-weight: 800;
-    color: var(--avocado-text-dark);
+    color: var(--chat-text-dark);
     text-align: left;
 
     &:hover {
@@ -681,7 +681,7 @@ body.ChatFullPage {
     font-size: @chat-font-meta;
     font-weight: 500;
     line-height: 1.3;
-    color: var(--avocado-muted-label);
+    color: var(--chat-muted-label);
   }
 
   &-headerActions {
@@ -696,7 +696,7 @@ body.ChatFullPage {
     .chat-flex-row(0);
     flex-shrink: 0;
     width: 100%;
-    border-bottom: 1px solid var(--avocado-border-soft);
+    border-bottom: 1px solid var(--chat-border-soft);
     background: var(--chat-pinned-bg);
 
     // O padding fica no botão de pular, para o hover cobrir a faixa toda.
@@ -732,7 +732,7 @@ body.ChatFullPage {
       .chat-truncate();
       flex: 1;
       font-size: @chat-font-label;
-      color: var(--avocado-muted-label);
+      color: var(--chat-muted-label);
     }
 
     // Entrada para a lista completa: contagem e chevron, já que o ícone da faixa já
@@ -743,16 +743,16 @@ body.ChatFullPage {
       align-self: stretch;
       padding: 0 12px 0 8px;
       border: 0;
-      border-left: 1px solid var(--avocado-border-soft);
+      border-left: 1px solid var(--chat-border-soft);
       background: none;
       cursor: pointer;
       font-size: 12px;
-      color: var(--avocado-muted-label);
+      color: var(--chat-muted-label);
 
       // Igual ao da metade de pular, para a faixa reagir como uma superfície só.
       &:hover {
         background: var(--chat-row-hover-bg);
-        color: var(--avocado-text-dark);
+        color: var(--chat-text-dark);
       }
 
       // Com o painel aberto. Cor, não fundo, como em `.ChatChannel-headerAction--active`:
@@ -777,7 +777,7 @@ body.ChatFullPage {
     // Rotação animada só sem reduced-motion.
     .fa-angle-right {
       .chat-motion-safe({
-        transition: transform var(--avocado-t-fast);
+        transition: transform var(--chat-t-fast);
       });
     }
   }
@@ -803,9 +803,9 @@ body.ChatFullPage {
     z-index: 2;
 
     .chat-icon-circle(38px);
-    border: 1px solid var(--avocado-border-soft);
+    border: 1px solid var(--chat-border-soft);
     background-color: var(--body-bg);
-    color: var(--avocado-text-dark);
+    color: var(--chat-text-dark);
     cursor: pointer;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
 
@@ -854,16 +854,16 @@ body.ChatFullPage {
     .chat-flex-row(8px);
     margin: 8px 12px 12px;
     padding: 10px 12px;
-    border: 1px dashed var(--avocado-border-subtle);
+    border: 1px dashed var(--chat-border-subtle);
     border-radius: @chat-radius-md;
     font-size: @chat-font-label;
-    color: var(--avocado-muted-label);
+    color: var(--chat-muted-label);
 
     // Convite para entrar, não aviso: borda sólida e botão de verdade, para não
     // parecer o mesmo beco sem saída de "canal fechado".
     &--join {
       border-style: solid;
-      color: var(--avocado-text-dark);
+      color: var(--chat-text-dark);
 
       .Button {
         margin-left: auto;
@@ -903,7 +903,7 @@ body.ChatFullPage {
     // pareceria quebrada.
     &--slow {
       border-style: solid;
-      color: var(--avocado-text-dark);
+      color: var(--chat-text-dark);
       font-variant-numeric: tabular-nums;
     }
   }
@@ -923,7 +923,7 @@ body.ChatFullPage {
     content: "";
     flex: 1;
     height: 1px;
-    background: var(--avocado-border-soft);
+    background: var(--chat-border-soft);
   }
 
   &-label {
@@ -932,7 +932,7 @@ body.ChatFullPage {
     font-weight: 900;
     letter-spacing: 1.1px;
     text-transform: uppercase;
-    color: var(--avocado-muted-label);
+    color: var(--chat-muted-label);
   }
 }
 
@@ -1085,9 +1085,9 @@ body.ChatFullPage {
     .chat-flex-center();
     align-items: flex-start;
     font-size: 10px;
-    color: var(--avocado-muted-icon);
+    color: var(--chat-muted-icon);
     opacity: 0;
-    transition: opacity var(--avocado-t-fast);
+    transition: opacity var(--chat-t-fast);
   }
 
   &--grouped:hover &-gutter {
@@ -1111,12 +1111,12 @@ body.ChatFullPage {
   &-author {
     font-size: @chat-font-label;
     font-weight: 800;
-    color: var(--avocado-text-dark);
+    color: var(--chat-text-dark);
   }
 
   &-time {
     font-size: 11px;
-    color: var(--avocado-muted-label);
+    color: var(--chat-muted-label);
   }
 
   // Só no tombstone, e discreto: ação irreversível deve ser alcançável, não
@@ -1124,8 +1124,8 @@ body.ChatFullPage {
   &-purge {
     flex-shrink: 0;
     opacity: 0;
-    color: var(--avocado-muted-label);
-    transition: opacity var(--avocado-t-fast), color var(--avocado-t-fast);
+    color: var(--chat-muted-label);
+    transition: opacity var(--chat-t-fast), color var(--chat-t-fast);
 
     &:hover,
     &:focus-visible {
@@ -1157,7 +1157,7 @@ body.ChatFullPage {
   // Nota inline, não controle.
   &-editedMark {
     font-size: 11px;
-    color: var(--avocado-muted-label);
+    color: var(--chat-muted-label);
     margin-left: 4px;
     white-space: nowrap;
   }
@@ -1181,14 +1181,14 @@ body.ChatFullPage {
     margin-bottom: 3px;
     padding: 0 0 0 8px;
     border: 0;
-    border-left: 2px solid var(--avocado-border-subtle);
+    border-left: 2px solid var(--chat-border-subtle);
     border-radius: 0;
     background: none;
     font-size: @chat-font-meta;
     text-align: left;
-    color: var(--avocado-muted-label);
+    color: var(--chat-muted-label);
     cursor: pointer;
-    transition: border-color var(--avocado-t-fast), color var(--avocado-t-fast);
+    transition: border-color var(--chat-t-fast), color var(--chat-t-fast);
 
     &:hover,
     &:focus-visible {
@@ -1209,13 +1209,13 @@ body.ChatFullPage {
     right: 16px;
     .chat-flex-row(2px);
     padding: 2px;
-    border: 1px solid var(--avocado-border-subtle);
+    border: 1px solid var(--chat-border-subtle);
     border-radius: @chat-radius-sm;
     background: var(--body-bg);
-    box-shadow: var(--shadow-medium);
+    box-shadow: var(--chat-shadow-medium);
     opacity: 0;
     pointer-events: none;
-    transition: opacity var(--avocado-t-fast);
+    transition: opacity var(--chat-t-fast);
   }
 
   &:hover &-actions,
@@ -1227,12 +1227,12 @@ body.ChatFullPage {
   &-action {
     .chat-icon-circle(26px; transparent);
     border: 0;
-    color: var(--avocado-muted-icon);
+    color: var(--chat-muted-icon);
     cursor: pointer;
 
     &:hover {
       background: var(--chat-row-hover-bg);
-      color: var(--avocado-text-dark);
+      color: var(--chat-text-dark);
     }
 
     // Curtida ativa: mesmo estado ativo do chip de reação, sem uma terceira cor.
@@ -1264,21 +1264,21 @@ body.ChatFullPage {
     background: var(--chat-reaction-bg);
     font-size: @chat-font-meta;
     font-weight: 700;
-    color: var(--avocado-muted-label);
+    color: var(--chat-muted-label);
     cursor: pointer;
     transition:
-      background var(--avocado-t-fast),
-      border-color var(--avocado-t-fast);
+      background var(--chat-t-fast),
+      border-color var(--chat-t-fast);
 
     &:hover {
-      border-color: var(--avocado-muted-icon);
+      border-color: var(--chat-muted-icon);
     }
 
     // Reação do próprio leitor.
     &--active {
       background: var(--chat-reaction-bg-active);
       border-color: var(--primary-color);
-      color: var(--avocado-text-dark);
+      color: var(--chat-text-dark);
     }
 
     img.emoji {
@@ -1309,9 +1309,9 @@ body.ChatFullPage {
     max-width: 320px;
     max-height: 240px;
     border-radius: @chat-radius-sm;
-    border: 1px solid var(--avocado-border-subtle);
+    border: 1px solid var(--chat-border-subtle);
     // Definido pela largura/altura salvas, para a linha não fazer reflow.
-    background: var(--avocado-surface-1);
+    background: var(--chat-surface-1);
   }
 
   &-file {
@@ -1328,7 +1328,7 @@ body.ChatFullPage {
     &-size {
       flex-shrink: 0;
       font-size: 11px;
-      color: var(--avocado-muted-label);
+      color: var(--chat-muted-label);
     }
   }
 }
@@ -1343,8 +1343,8 @@ body.ChatFullPage {
   background: none;
   cursor: pointer;
   font-size: @chat-font-meta;
-  color: var(--avocado-muted-label);
-  transition: background var(--avocado-t-fast);
+  color: var(--chat-muted-label);
+  transition: background var(--chat-t-fast);
   width: 100%;
   text-align: left;
 
@@ -1380,10 +1380,10 @@ body.ChatFullPage {
     flex-direction: column;
     gap: 2px;
     padding: 4px 8px 4px 12px;
-    border: 1px solid var(--avocado-border-subtle);
+    border: 1px solid var(--chat-border-subtle);
     border-radius: @chat-radius-md;
-    background: var(--avocado-surface-2);
-    transition: border-color var(--avocado-t-fast);
+    background: var(--chat-surface-2);
+    transition: border-color var(--chat-t-fast);
 
     &:focus-within {
       border-color: var(--primary-color);
@@ -1413,7 +1413,7 @@ body.ChatFullPage {
     resize: none;
     font-size: @chat-font-message;
     line-height: 1.4;
-    color: var(--avocado-text-dark);
+    color: var(--chat-text-dark);
     .chat-scroll-y();
 
     &:focus {
@@ -1422,7 +1422,7 @@ body.ChatFullPage {
     }
 
     &::placeholder {
-      color: var(--avocado-muted-placeholder);
+      color: var(--chat-muted-placeholder);
     }
   }
 
@@ -1444,12 +1444,12 @@ body.ChatFullPage {
     // Mesmo box do botão de enviar, para os dois serem intercambiáveis na linha.
     .chat-icon-circle(@chat-composer-button; transparent);
     border: 0;
-    color: var(--avocado-muted-icon);
+    color: var(--chat-muted-icon);
     cursor: pointer;
 
     &:hover:not(:disabled) {
       background: var(--chat-row-hover-bg);
-      color: var(--avocado-text-dark);
+      color: var(--chat-text-dark);
     }
 
     &:disabled {
@@ -1483,13 +1483,13 @@ body.ChatFullPage {
     margin-bottom: 6px;
     padding: 6px 10px;
     border-radius: @chat-radius-sm;
-    background: var(--avocado-surface-1);
+    background: var(--chat-surface-1);
     font-size: @chat-font-meta;
-    color: var(--avocado-muted-label);
+    color: var(--chat-muted-label);
 
     &-label {
       font-weight: 800;
-      color: var(--avocado-text-dark);
+      color: var(--chat-text-dark);
     }
 
     &-preview {
@@ -1515,7 +1515,7 @@ body.ChatFullPage {
     margin-right: auto;
     font-size: 11px;
     font-variant-numeric: tabular-nums;
-    color: var(--avocado-muted-label);
+    color: var(--chat-muted-label);
 
     &--warning {
       color: var(--chat-unread-line);
@@ -1541,12 +1541,12 @@ body.ChatFullPage {
   bottom: 100%;
   left: 0;
   right: 0;
-  z-index: var(--avocado-z-dropdown);
+  z-index: var(--chat-z-dropdown);
   max-height: 260px;
   margin-bottom: 6px;
   .chat-scroll-y();
   .chat-surface(@chat-radius-md);
-  box-shadow: var(--shadow-medium);
+  box-shadow: var(--chat-shadow-medium);
 
   &-item {
     .chat-flex-row(8px);
@@ -1557,7 +1557,7 @@ body.ChatFullPage {
     cursor: pointer;
     text-align: left;
     font-size: @chat-font-label;
-    color: var(--avocado-text-dark);
+    color: var(--chat-text-dark);
 
     &--active,
     &:hover {
@@ -1572,7 +1572,7 @@ body.ChatFullPage {
     &-hint {
       margin-left: auto;
       font-size: 11px;
-      color: var(--avocado-muted-label);
+      color: var(--chat-muted-label);
     }
   }
 }
@@ -1583,7 +1583,7 @@ body.ChatFullPage {
   min-height: 18px;
   padding: 0 12px 4px;
   font-size: 11px;
-  color: var(--avocado-muted-label);
+  color: var(--chat-muted-label);
 
   &-dots {
     .chat-flex-row(2px);
@@ -1637,7 +1637,7 @@ body.ChatFullPage {
   flex-shrink: 0;
   width: @chat-thread-panel-width;
   min-height: 0;
-  border-left: 1px solid var(--avocado-border-soft);
+  border-left: 1px solid var(--chat-border-soft);
   background: var(--body-bg);
 
   &-header {
@@ -1645,7 +1645,7 @@ body.ChatFullPage {
     flex-shrink: 0;
     height: @chat-header-height;
     padding: 0 12px;
-    border-bottom: 1px solid var(--avocado-border-soft);
+    border-bottom: 1px solid var(--chat-border-soft);
   }
 
   &-title {
@@ -1653,7 +1653,7 @@ body.ChatFullPage {
     flex: 1;
     font-size: @chat-font-label;
     font-weight: 800;
-    color: var(--avocado-text-dark);
+    color: var(--chat-text-dark);
   }
 
   &-stream {
@@ -1669,7 +1669,7 @@ body.ChatFullPage {
     inset: 0;
     width: auto;
     border-left: 0;
-    z-index: var(--avocado-z-sidebar);
+    z-index: var(--chat-z-sidebar);
   }
 }
 
@@ -1689,12 +1689,12 @@ body.ChatFullPage {
     flex-shrink: 0;
     padding: 0 10px;
     border-radius: @chat-radius-pill;
-    background: var(--avocado-surface-1);
+    background: var(--chat-surface-1);
   }
 
   &-icon {
     flex-shrink: 0;
-    color: var(--avocado-muted-icon);
+    color: var(--chat-muted-icon);
   }
 
   &-input {
@@ -1704,7 +1704,7 @@ body.ChatFullPage {
     border: 0;
     background: none;
     font-size: @chat-font-message;
-    color: var(--avocado-text-dark);
+    color: var(--chat-text-dark);
 
     &:focus {
       outline: none;
@@ -1720,7 +1720,7 @@ body.ChatFullPage {
     flex-shrink: 0;
     padding: 8px 12px 0;
     font-size: @chat-font-meta;
-    color: var(--avocado-muted-label);
+    color: var(--chat-muted-label);
   }
 
   &-results {
@@ -1764,13 +1764,13 @@ body.ChatFullPage {
     &-author {
       font-size: @chat-font-label;
       font-weight: 800;
-      color: var(--avocado-text-dark);
+      color: var(--chat-text-dark);
     }
 
     &-channel,
     &-time {
       font-size: 11px;
-      color: var(--avocado-muted-label);
+      color: var(--chat-muted-label);
     }
 
     &-excerpt {
@@ -1810,7 +1810,7 @@ body.ChatFullPage {
   &-scope {
     margin-left: 6px;
     font-weight: 500;
-    color: var(--avocado-muted-label);
+    color: var(--chat-muted-label);
 
     &::before {
       content: "\00b7 ";
@@ -1838,7 +1838,7 @@ body.ChatFullPage {
 
   &-icon {
     flex-shrink: 0;
-    color: var(--avocado-muted-icon);
+    color: var(--chat-muted-icon);
   }
 
   &-body {
@@ -1850,14 +1850,14 @@ body.ChatFullPage {
     .chat-truncate();
     font-size: @chat-font-label;
     font-weight: 700;
-    color: var(--avocado-text-dark);
+    color: var(--chat-text-dark);
   }
 
   &-meta {
     .chat-flex-row(8px);
     margin-top: 2px;
     font-size: 11px;
-    color: var(--avocado-muted-label);
+    color: var(--chat-muted-label);
   }
 
   &-badge {
@@ -1908,7 +1908,7 @@ body.ChatFullPage {
   &-tabs {
     .chat-flex-row(@chat-space-xs);
     padding: 0 @chat-space-md;
-    border-bottom: 1px solid var(--avocado-border-soft);
+    border-bottom: 1px solid var(--chat-border-soft);
   }
 
   &-tab {
@@ -1919,24 +1919,24 @@ body.ChatFullPage {
     cursor: pointer;
     font-size: @chat-font-label;
     font-weight: 700;
-    color: var(--avocado-muted-label);
+    color: var(--chat-muted-label);
 
     &--active {
-      color: var(--avocado-text-dark);
+      color: var(--chat-text-dark);
       border-bottom-color: var(--primary-color);
     }
   }
 
   &-section {
     padding: @chat-space-lg;
-    border-bottom: 1px solid var(--avocado-border-soft);
+    border-bottom: 1px solid var(--chat-border-soft);
 
     &-label {
       font-size: 11px;
       font-weight: 900;
       letter-spacing: 1.1px;
       text-transform: uppercase;
-      color: var(--avocado-muted-label);
+      color: var(--chat-muted-label);
       margin-bottom: @chat-space-md;
     }
 
@@ -1978,7 +1978,7 @@ body.ChatFullPage {
     flex: 1;
     font-size: @chat-font-label;
     font-weight: 800;
-    color: var(--avocado-text-dark);
+    color: var(--chat-text-dark);
   }
 
   &-filter {
@@ -2010,8 +2010,8 @@ body.ChatFullPage {
     &-remove {
       flex-shrink: 0;
       margin-left: auto;
-      color: var(--avocado-muted-icon);
-      transition: color var(--avocado-t-fast);
+      color: var(--chat-muted-icon);
+      transition: color var(--chat-t-fast);
     }
 
     &-remove:hover:not(:disabled),
@@ -2027,11 +2027,11 @@ body.ChatFullPage {
   &-invited {
     margin-top: @chat-space-md;
     padding-top: @chat-space-md;
-    border-top: 1px solid var(--avocado-border-soft);
+    border-top: 1px solid var(--chat-border-soft);
   }
 
   &-member--invited {
-    color: var(--avocado-muted-label);
+    color: var(--chat-muted-label);
 
     .Avatar {
       opacity: 0.7;
@@ -2042,8 +2042,8 @@ body.ChatFullPage {
   // passar adiante, não expulsar.
   &-member-transfer {
     flex-shrink: 0;
-    color: var(--avocado-muted-icon);
-    transition: color var(--avocado-t-fast);
+    color: var(--chat-muted-icon);
+    transition: color var(--chat-t-fast);
 
     &:hover:not(:disabled),
     &:focus-visible {
@@ -2057,7 +2057,7 @@ body.ChatFullPage {
     flex-wrap: wrap;
     margin: @chat-space-sm 0;
     padding: @chat-space-sm @chat-space-md;
-    border: 1px solid var(--avocado-border-soft);
+    border: 1px solid var(--chat-border-soft);
     border-radius: @chat-radius-sm;
     font-size: @chat-font-label;
 
@@ -2110,16 +2110,16 @@ body.ChatFullPage {
   row-gap: 6px;
   position: sticky;
   bottom: 0;
-  z-index: var(--avocado-z-sidebar);
+  z-index: var(--chat-z-sidebar);
   padding: 10px 12px;
-  border-top: 1px solid var(--avocado-border-subtle);
+  border-top: 1px solid var(--chat-border-subtle);
   background: var(--body-bg);
-  box-shadow: var(--shadow-medium);
+  box-shadow: var(--chat-shadow-medium);
 
   &-count {
     font-size: @chat-font-label;
     font-weight: 800;
-    color: var(--avocado-text-dark);
+    color: var(--chat-text-dark);
     // O único label daqui que nunca pode quebrar.
     flex-shrink: 0;
     white-space: nowrap;
@@ -2165,7 +2165,7 @@ body.ChatFullPage {
   }
 
   &-avatar {
-    .chat-icon-circle(@chat-avatar-size; var(--avocado-surface-1));
+    .chat-icon-circle(@chat-avatar-size; var(--chat-surface-1));
 
     &--large { width: 38px; height: 38px; }
     &--small { width: @chat-avatar-size-compact; height: @chat-avatar-size-compact; }
@@ -2181,7 +2181,7 @@ body.ChatFullPage {
     height: 10px;
     margin-bottom: 6px;
     border-radius: 4px;
-    background: var(--avocado-surface-1);
+    background: var(--chat-surface-1);
 
     &:last-child {
       margin-bottom: 0;
@@ -2213,7 +2213,7 @@ body.ChatFullPage {
     height: @chat-composer-min-height;
     margin: 8px 12px 12px;
     border-radius: @chat-radius-md;
-    background: var(--avocado-surface-1);
+    background: var(--chat-surface-1);
   }
 
   // ── Sidebar ──
@@ -2238,7 +2238,7 @@ body.ChatFullPage {
     height: 8px;
     margin: 18px 10px 8px;
     border-radius: 4px;
-    background: var(--avocado-surface-1);
+    background: var(--chat-surface-1);
   }
 
   // ── Diversos ──
@@ -2254,7 +2254,7 @@ body.ChatFullPage {
     width: 76px;
     height: 30px;
     border-radius: @chat-radius-pill;
-    background: var(--avocado-surface-1);
+    background: var(--chat-surface-1);
   }
 
   .chat-motion-safe({
@@ -2286,14 +2286,14 @@ body.ChatFullPage {
     .chat-icon-circle(48px);
     margin-bottom: @chat-space-md;
     font-size: 20px;
-    color: var(--avocado-muted-icon);
+    color: var(--chat-muted-icon);
   }
 
   p {
     margin: 0 0 @chat-space-lg;
     font-size: @chat-font-label;
     line-height: 1.5;
-    color: var(--avocado-muted-label);
+    color: var(--chat-muted-label);
   }
 
   // Cuida do gap entre os botões: `Button--block` só define largura.
@@ -2313,7 +2313,7 @@ body.ChatFullPage {
     margin: 0 0 @chat-space-sm;
     font-size: @chat-font-label;
     line-height: 1.5;
-    color: var(--avocado-muted-label);
+    color: var(--chat-muted-label);
   }
 }
 
@@ -2340,7 +2340,7 @@ body.ChatFullPage {
       margin-bottom: @chat-space-sm;
       font-size: @chat-font-label;
       font-weight: 700;
-      color: var(--avocado-text-dark);
+      color: var(--chat-text-dark);
     }
   }
 
@@ -2348,7 +2348,7 @@ body.ChatFullPage {
     margin-top: @chat-space-sm;
     font-size: @chat-font-meta;
     line-height: 1.4;
-    color: var(--avocado-muted-label);
+    color: var(--chat-muted-label);
   }
 
   // Linha de checkbox: label primeiro e inline, para o box alinhar com o texto.
@@ -2359,7 +2359,7 @@ body.ChatFullPage {
     margin-bottom: @chat-space-md;
     font-size: @chat-font-label;
     font-weight: 600;
-    color: var(--avocado-text-dark);
+    color: var(--chat-text-dark);
 
     &:last-of-type {
       margin-bottom: 0;
@@ -2440,7 +2440,7 @@ body.ChatFullPage {
     // desalinha o par do resto.
     padding: @chat-space-lg @chat-space-xl;
     text-align: left;
-    border-bottom: 1px solid var(--avocado-border-soft);
+    border-bottom: 1px solid var(--chat-border-soft);
     // Espaço para o botão de fechar, que o core posiciona absoluto no canto.
     padding-right: 52px;
 
@@ -2449,14 +2449,14 @@ body.ChatFullPage {
       font-size: 17px;
       font-weight: 800;
       text-align: left;
-      color: var(--avocado-text-dark);
+      color: var(--chat-text-dark);
     }
   }
 
   &-headerIcon {
     .chat-icon-circle(44px);
     font-size: 22px;
-    color: var(--avocado-muted-icon);
+    color: var(--chat-muted-icon);
     overflow: hidden;
 
     img {
@@ -2476,7 +2476,7 @@ body.ChatFullPage {
     .chat-truncate();
     margin: 2px 0 0;
     font-size: @chat-font-label;
-    color: var(--avocado-muted-label);
+    color: var(--chat-muted-label);
   }
 
   // As duas classes porque `.ChatModal .Modal-body` define o padding comum e
@@ -2516,9 +2516,9 @@ body.ChatFullPage {
   &-section {
     min-width: 0;
     padding: @chat-space-md;
-    border: 1px solid var(--avocado-border-soft);
+    border: 1px solid var(--chat-border-soft);
     border-radius: @chat-radius-md;
-    // Tom translúcido em vez de `--avocado-surface-1`: fora do Avocado esse token vira
+    // Tom translúcido em vez de `--chat-surface-1`: fora do Avocado esse token vira
     // `--control-bg`, a mesma cor dos inputs, e o card sumiria atrás deles.
     background: var(--chat-row-hover-bg);
   }
@@ -2529,7 +2529,7 @@ body.ChatFullPage {
   .ChatChannelForm-imagePreview {
     width: 36px;
     height: 36px;
-    border: 1px solid var(--avocado-border-subtle);
+    border: 1px solid var(--chat-border-subtle);
   }
 
   // Identidade e ciclo de vida ocupam a largura toda: nome e descrição são o
@@ -2546,7 +2546,7 @@ body.ChatFullPage {
     font-weight: 900;
     letter-spacing: 1.1px;
     text-transform: uppercase;
-    color: var(--avocado-muted-label);
+    color: var(--chat-muted-label);
   }
 
   // A descrição só cresce para baixo. `resize: both` deixava arrastar além do card.
@@ -2578,7 +2578,7 @@ body.ChatFullPage {
       margin-bottom: @chat-space-sm;
       font-size: @chat-font-label;
       font-weight: 700;
-      color: var(--avocado-text-dark);
+      color: var(--chat-text-dark);
     }
   }
 
@@ -2609,7 +2609,7 @@ body.ChatFullPage {
         margin: 0;
         font-size: @chat-font-label;
         font-weight: 700;
-        color: var(--avocado-text-dark);
+        color: var(--chat-text-dark);
       }
     }
 
@@ -2622,7 +2622,7 @@ body.ChatFullPage {
     display: flex;
     flex-shrink: 0;
     padding: 2px;
-    border: 1px solid var(--avocado-border-subtle);
+    border: 1px solid var(--chat-border-subtle);
     border-radius: @chat-radius-pill;
     background: var(--body-bg);
     cursor: pointer;
@@ -2640,7 +2640,7 @@ body.ChatFullPage {
     // O hover realça o lado que *não* está ativo, para onde o clique vai.
     &:hover:not(:disabled) &-option:not(&-option--active) {
       background: var(--chat-row-hover-bg);
-      color: var(--avocado-text-dark);
+      color: var(--chat-text-dark);
     }
 
     &-option {
@@ -2650,10 +2650,10 @@ body.ChatFullPage {
       border-radius: @chat-radius-pill;
       font-size: 12px;
       line-height: 1;
-      color: var(--avocado-muted-icon);
+      color: var(--chat-muted-icon);
       transition:
-        background var(--avocado-t-fast),
-        color var(--avocado-t-fast);
+        background var(--chat-t-fast),
+        color var(--chat-t-fast);
 
       // Lado ativo: preenchido como o trilho de um switch, não só tingido.
       &--active {
@@ -2688,17 +2688,17 @@ body.ChatFullPage {
     gap: @chat-space-xs;
     margin: 0;
     padding: @chat-space-sm @chat-space-md;
-    border: 1px solid var(--avocado-border-subtle);
+    border: 1px solid var(--chat-border-subtle);
     border-radius: @chat-radius-sm;
     background: var(--body-bg);
     cursor: pointer;
     font-weight: 400;
     transition:
-      border-color var(--avocado-t-fast),
-      background var(--avocado-t-fast);
+      border-color var(--chat-t-fast),
+      background var(--chat-t-fast);
 
     &:hover {
-      border-color: var(--avocado-border-chip);
+      border-color: var(--chat-border-chip);
       background: var(--chat-row-hover-bg);
     }
 
@@ -2724,13 +2724,13 @@ body.ChatFullPage {
       .chat-flex-row(@chat-space-sm);
       font-size: @chat-font-label;
       font-weight: 700;
-      color: var(--avocado-text-dark);
+      color: var(--chat-text-dark);
 
       i {
         width: 14px;
         font-size: 12px;
         text-align: center;
-        color: var(--avocado-muted-icon);
+        color: var(--chat-muted-icon);
       }
     }
 
@@ -2741,7 +2741,7 @@ body.ChatFullPage {
     &-help {
       font-size: @chat-font-meta;
       line-height: 1.4;
-      color: var(--avocado-muted-label);
+      color: var(--chat-muted-label);
     }
   }
 
@@ -2756,7 +2756,7 @@ body.ChatFullPage {
     padding: @chat-space-sm 0;
 
     & + & {
-      border-top: 1px solid var(--avocado-border-soft);
+      border-top: 1px solid var(--chat-border-soft);
     }
 
     &:first-child {
@@ -2771,7 +2771,7 @@ body.ChatFullPage {
       margin: 0;
       font-size: @chat-font-label;
       font-weight: 600;
-      color: var(--avocado-text-dark);
+      color: var(--chat-text-dark);
     }
 
     .Checkbox--switch {
@@ -2781,7 +2781,7 @@ body.ChatFullPage {
     // O trilho do switch desligado é `--control-bg`, quase a cor do card. Anel inset
     // em vez de borda, para o trilho manter 50×28.
     .Checkbox--switch.off .Checkbox-display {
-      box-shadow: inset 0 0 0 1px var(--avocado-border-chip);
+      box-shadow: inset 0 0 0 1px var(--chat-border-chip);
     }
 
     // Alinha a frase ao label do switch, não ao switch.
@@ -2829,7 +2829,7 @@ body.ChatFullPage {
     flex-shrink: 0;
     margin: 0;
     padding: @chat-space-md @chat-space-xl;
-    border-top: 1px solid var(--avocado-border-soft);
+    border-top: 1px solid var(--chat-border-soft);
     background: var(--body-bg);
   }
 
@@ -2878,7 +2878,7 @@ body.ChatFullPage {
     margin: 0 0 @chat-space-lg;
     font-size: @chat-font-label;
     line-height: 1.5;
-    color: var(--avocado-muted-label);
+    color: var(--chat-muted-label);
   }
 }
 
@@ -2894,7 +2894,7 @@ body.ChatFullPage {
   &-intro {
     margin: 0 0 @chat-space-md;
     font-size: @chat-font-label;
-    color: var(--avocado-muted-label);
+    color: var(--chat-muted-label);
   }
 
   // Campo de tokens: chips e input no mesmo box, para os escolhidos e o nome sendo
@@ -2904,13 +2904,13 @@ body.ChatFullPage {
     flex-wrap: wrap;
     min-height: 44px;
     padding: 4px @chat-space-md;
-    border: 1px solid var(--avocado-border-subtle);
+    border: 1px solid var(--chat-border-subtle);
     border-radius: @chat-radius-md;
-    background: var(--avocado-surface-1);
+    background: var(--chat-surface-1);
     cursor: text;
     transition:
-      border-color var(--avocado-t-fast),
-      box-shadow var(--avocado-t-fast);
+      border-color var(--chat-t-fast),
+      box-shadow var(--chat-t-fast);
 
     &:focus-within {
       border-color: var(--primary-color);
@@ -2920,7 +2920,7 @@ body.ChatFullPage {
     &-icon {
       flex-shrink: 0;
       font-size: 12px;
-      color: var(--avocado-muted-icon);
+      color: var(--chat-muted-icon);
     }
   }
 
@@ -2931,7 +2931,7 @@ body.ChatFullPage {
     border: 0;
     background: none;
     font-size: @chat-font-label;
-    color: var(--avocado-text-dark);
+    color: var(--chat-text-dark);
 
     &:focus {
       outline: none;
@@ -2946,12 +2946,12 @@ body.ChatFullPage {
     background: var(--chat-row-selected-bg);
     font-size: @chat-font-meta;
     font-weight: 700;
-    color: var(--avocado-text-dark);
+    color: var(--chat-text-dark);
     cursor: pointer;
-    transition: background var(--avocado-t-fast);
+    transition: background var(--chat-t-fast);
 
     &:hover:not(:disabled) {
-      background: var(--avocado-border-chip);
+      background: var(--chat-border-chip);
     }
 
     &:focus-visible {
@@ -2967,7 +2967,7 @@ body.ChatFullPage {
 
     i {
       font-size: 10px;
-      color: var(--avocado-muted-icon);
+      color: var(--chat-muted-icon);
     }
   }
 
@@ -2976,7 +2976,7 @@ body.ChatFullPage {
     padding: @chat-space-md;
     text-align: center;
     font-size: @chat-font-label;
-    color: var(--avocado-muted-label);
+    color: var(--chat-muted-label);
   }
 
   &-heading {
@@ -2985,7 +2985,7 @@ body.ChatFullPage {
     font-weight: 700;
     letter-spacing: 0.04em;
     text-transform: uppercase;
-    color: var(--avocado-muted-label);
+    color: var(--chat-muted-label);
   }
 
   // Limitado para o diálogo não passar da viewport; o campo acima continua visível
@@ -3010,8 +3010,8 @@ body.ChatFullPage {
     background: none;
     text-align: left;
     cursor: pointer;
-    color: var(--avocado-text-dark);
-    transition: background var(--avocado-t-fast);
+    color: var(--chat-text-dark);
+    transition: background var(--chat-t-fast);
 
     &:hover:not(:disabled),
     &--highlighted:not(:disabled) {
@@ -3029,7 +3029,7 @@ body.ChatFullPage {
 
     &--taken {
       cursor: default;
-      color: var(--avocado-muted-label);
+      color: var(--chat-muted-label);
     }
 
     &-avatar {
@@ -3061,7 +3061,7 @@ body.ChatFullPage {
     &-handle {
       .chat-truncate();
       font-size: @chat-font-meta;
-      color: var(--avocado-muted-label);
+      color: var(--chat-muted-label);
     }
 
     &-status {
@@ -3079,7 +3079,7 @@ body.ChatFullPage {
       .chat-icon-circle(24px; var(--chat-row-hover-bg));
       flex-shrink: 0;
       font-size: 10px;
-      color: var(--avocado-muted-icon);
+      color: var(--chat-muted-icon);
     }
 
     &--selected &-mark {
@@ -3096,7 +3096,7 @@ body.ChatFullPage {
       flex: 1;
       text-align: left;
       font-size: @chat-font-meta;
-      color: var(--avocado-muted-label);
+      color: var(--chat-muted-label);
     }
   }
 }
@@ -3255,13 +3255,13 @@ body.ChatFullPage {
     top: 100%;
     left: 0;
     right: 0;
-    z-index: var(--avocado-z-dropdown);
+    z-index: var(--chat-z-dropdown);
     margin-top: 4px;
     max-height: 220px;
     padding: 6px;
     .chat-scroll-y();
     .chat-surface(@chat-radius-md);
-    box-shadow: var(--shadow-medium);
+    box-shadow: var(--chat-shadow-medium);
   }
 
   // auto-fill em vez de contagem fixa, para a grade se adaptar à largura do modal.
@@ -3280,7 +3280,7 @@ body.ChatFullPage {
     cursor: pointer;
     font-size: 19px;
     line-height: 1;
-    transition: background var(--avocado-t-fast);
+    transition: background var(--chat-t-fast);
 
     &:hover,
     &--active {
@@ -3292,7 +3292,7 @@ body.ChatFullPage {
     padding: 10px;
     text-align: center;
     font-size: @chat-font-meta;
-    color: var(--avocado-muted-label);
+    color: var(--chat-muted-label);
   }
 }
 
@@ -3307,8 +3307,8 @@ body.ChatFullPage {
     min-width: 18px;
     padding: 1px 6px;
     border-radius: @chat-radius-pill;
-    background: var(--avocado-surface-1);
-    color: var(--avocado-muted-label);
+    background: var(--chat-surface-1);
+    color: var(--chat-muted-label);
     font-size: 11px;
     font-weight: 800;
     line-height: 16px;
@@ -3353,7 +3353,7 @@ body.ChatFullPage {
   border-radius: @chat-radius-sm;
   object-fit: contain;
   // Fica sobre um card tingido, seja qual for o fundo da imagem.
-  background: var(--avocado-surface-1);
+  background: var(--chat-surface-1);
 }
 
 .ChatMessage--announcement {
@@ -3380,7 +3380,7 @@ body.ChatFullPage {
     margin: 4px 0 0;
     font-size: @chat-font-meta;
     line-height: 1.45;
-    color: var(--avocado-text-dark);
+    color: var(--chat-text-dark);
 
     // Duas linhas bastam para julgar o tópico; mais que isso compete com a conversa.
     display: -webkit-box;
@@ -3418,7 +3418,7 @@ body.ChatFullPage {
   letter-spacing: 0.6px;
   text-transform: uppercase;
   color: var(--body-bg);
-  background: var(--avocado-muted-label);
+  background: var(--chat-muted-label);
 }
 
 // Marcas de estado: cadeado do canal privado e sino cortado do silenciado. No
@@ -3430,7 +3430,7 @@ body.ChatFullPage {
 .ChatBrowseCard-lock {
   flex-shrink: 0;
   font-size: 11px;
-  color: var(--avocado-muted-icon);
+  color: var(--chat-muted-icon);
 }
 
 // No drawer não há largura para segunda coluna, então um painel sobreposto cobre
@@ -3449,7 +3449,7 @@ body.ChatFullPage {
     inset: 0;
     width: auto;
     border-left: 0;
-    z-index: var(--avocado-z-sidebar);
+    z-index: var(--chat-z-sidebar);
     background: var(--body-bg);
   }
 }
@@ -3509,8 +3509,8 @@ body.ChatFullPage {
   height: 44px;
   border-radius: @chat-radius-sm;
   overflow: hidden;
-  background: var(--avocado-surface-1);
-  color: var(--avocado-muted-icon);
+  background: var(--chat-surface-1);
+  color: var(--chat-muted-icon);
 
   img {
     width: 100%;
@@ -3532,7 +3532,7 @@ body.ChatFullPage {
     .chat-flex-row(10px);
     align-items: flex-start;
     padding: 10px 0;
-    border-bottom: 1px solid var(--avocado-border-soft);
+    border-bottom: 1px solid var(--chat-border-soft);
 
     &:last-child {
       border-bottom: 0;
@@ -3560,12 +3560,12 @@ body.ChatFullPage {
     .chat-flex-row(6px);
     flex-wrap: wrap;
     font-size: @chat-font-meta;
-    color: var(--avocado-muted-label);
+    color: var(--chat-muted-label);
   }
 
   &-author {
     font-weight: 800;
-    color: var(--avocado-text-dark);
+    color: var(--chat-text-dark);
   }
 
   // O canal diz de onde veio a mensagem salva; aparece como label, não como mais
@@ -3573,14 +3573,14 @@ body.ChatFullPage {
   &-channel {
     padding: 1px 6px;
     border-radius: @chat-radius-pill;
-    background: var(--avocado-surface-1);
+    background: var(--chat-surface-1);
   }
 
   &-excerpt {
     margin-top: 3px;
     font-size: @chat-font-label;
     line-height: 1.45;
-    color: var(--avocado-text-dark);
+    color: var(--chat-text-dark);
     word-break: break-word;
   }
 
@@ -3611,7 +3611,7 @@ body.ChatFullPage {
     margin: 0;
     font-size: @chat-font-message;
     font-weight: 800;
-    color: var(--avocado-text-dark);
+    color: var(--chat-text-dark);
   }
 
   &-toggle--active {
@@ -3651,13 +3651,13 @@ body.ChatFullPage {
 
     &-name {
       font-weight: 800;
-      color: var(--avocado-text-dark);
+      color: var(--chat-text-dark);
     }
   }
 
   &-time {
     font-size: @chat-font-meta;
-    color: var(--avocado-muted-label);
+    color: var(--chat-muted-label);
   }
 
   // Motivo como pílula, no fim da linha: é por ele que o moderador faz a triagem.
@@ -3666,10 +3666,10 @@ body.ChatFullPage {
     flex-shrink: 0;
     padding: 2px @chat-space-sm;
     border-radius: @chat-radius-pill;
-    background: var(--avocado-surface-1);
+    background: var(--chat-surface-1);
     font-size: @chat-font-meta;
     font-weight: 700;
-    color: var(--avocado-text-dark);
+    color: var(--chat-text-dark);
   }
 
   // Os dois que descrevem conduta, não conteúdo, destacados na coluna de pílulas.
@@ -3682,10 +3682,10 @@ body.ChatFullPage {
   &-detail {
     margin-top: @chat-space-sm;
     padding-left: @chat-space-md;
-    border-left: 3px solid var(--avocado-border-soft);
+    border-left: 3px solid var(--chat-border-soft);
     font-size: @chat-font-label;
     line-height: 1.5;
-    color: var(--avocado-text-dark);
+    color: var(--chat-text-dark);
     word-break: break-word;
     // O denunciante digitou isto numa textarea; as quebras de linha fazem parte.
     white-space: pre-wrap;
@@ -3695,13 +3695,13 @@ body.ChatFullPage {
     margin-top: @chat-space-md;
     padding: @chat-space-sm @chat-space-md;
     border-radius: @chat-radius-sm;
-    background: var(--avocado-surface-1);
+    background: var(--chat-surface-1);
 
     &-meta {
       .chat-flex-row(@chat-space-xs);
       flex-wrap: wrap;
       font-size: @chat-font-meta;
-      color: var(--avocado-muted-label);
+      color: var(--chat-muted-label);
 
       .Avatar {
         width: 18px;
@@ -3712,20 +3712,20 @@ body.ChatFullPage {
 
     &-author {
       font-weight: 800;
-      color: var(--avocado-text-dark);
+      color: var(--chat-text-dark);
     }
 
     &-channel {
       padding: 1px 6px;
       border-radius: @chat-radius-pill;
-      background: var(--avocado-surface-2, var(--avocado-surface-1));
+      background: var(--chat-surface-2, var(--chat-surface-1));
     }
 
     &-excerpt {
       margin-top: @chat-space-xs;
       font-size: @chat-font-label;
       line-height: 1.45;
-      color: var(--avocado-text-dark);
+      color: var(--chat-text-dark);
       word-break: break-word;
     }
   }
@@ -3734,7 +3734,7 @@ body.ChatFullPage {
     margin-top: @chat-space-md;
     font-size: @chat-font-label;
     font-style: italic;
-    color: var(--avocado-muted-label);
+    color: var(--chat-muted-label);
   }
 
   &-actions {
@@ -3749,7 +3749,7 @@ body.ChatFullPage {
 
   &-resolvedBy {
     font-size: @chat-font-meta;
-    color: var(--avocado-muted-label);
+    color: var(--chat-muted-label);
   }
 }
 
@@ -3759,19 +3759,19 @@ body.ChatFullPage {
     padding: @chat-space-sm @chat-space-md;
     margin-bottom: @chat-space-lg;
     border-radius: @chat-radius-sm;
-    background: var(--avocado-surface-1);
+    background: var(--chat-surface-1);
 
     &-author {
       font-size: @chat-font-meta;
       font-weight: 800;
-      color: var(--avocado-muted-label);
+      color: var(--chat-muted-label);
     }
 
     &-excerpt {
       margin-top: @chat-space-xs;
       font-size: @chat-font-label;
       line-height: 1.45;
-      color: var(--avocado-text-dark);
+      color: var(--chat-text-dark);
       word-break: break-word;
     }
   }
@@ -3785,9 +3785,9 @@ body.ChatFullPage {
 
   &-reason {
     .chat-pill-btn();
-    border: 1px solid var(--avocado-border-soft);
+    border: 1px solid var(--chat-border-soft);
     background: none;
-    color: var(--avocado-text-dark);
+    color: var(--chat-text-dark);
 
     &:hover:not(:disabled) {
       background: var(--chat-row-hover-bg);
@@ -4060,10 +4060,10 @@ body.ChatFullPage {
   width: 280px;
   max-width: ~"min(280px, calc(100vw - 24px))";
   padding: @chat-space-sm;
-  border: 1px solid var(--avocado-border-subtle);
+  border: 1px solid var(--chat-border-subtle);
   border-radius: @chat-radius-md;
   background: var(--body-bg);
-  box-shadow: var(--shadow-lifted);
+  box-shadow: var(--chat-shadow-lifted);
 
   &-search {
     width: 100%;
@@ -4094,7 +4094,7 @@ body.ChatFullPage {
     border-radius: @chat-radius-sm;
     background: none;
     cursor: pointer;
-    transition: background var(--avocado-t-fast);
+    transition: background var(--chat-t-fast);
 
     &:hover {
       background: var(--chat-row-hover-bg);
@@ -4123,7 +4123,7 @@ body.ChatFullPage {
     padding: @chat-space-lg;
     text-align: center;
     font-size: @chat-font-meta;
-    color: var(--avocado-muted-label);
+    color: var(--chat-muted-label);
   }
 }
 
@@ -4145,7 +4145,7 @@ body.ChatFullPage {
     .chat-flex-row(4px);
     margin-right: @chat-space-xs;
     font-size: @chat-font-meta;
-    color: var(--avocado-muted-label);
+    color: var(--chat-muted-label);
 
     i {
       font-size: 10px;
@@ -4190,14 +4190,14 @@ html.ChatComposerFront {
   &-day {
     min-width: 48px;
     padding: 6px 10px;
-    border: 1px solid var(--avocado-border-subtle);
+    border: 1px solid var(--chat-border-subtle);
     border-radius: @chat-radius-sm;
     background: none;
     font-size: @chat-font-label;
     text-transform: capitalize;
-    color: var(--avocado-muted-label);
+    color: var(--chat-muted-label);
     cursor: pointer;
-    transition: background var(--avocado-t-fast), color var(--avocado-t-fast);
+    transition: background var(--chat-t-fast), color var(--chat-t-fast);
 
     &:hover:not(:disabled) {
       background: var(--chat-row-hover-bg);
@@ -4223,7 +4223,7 @@ html.ChatComposerFront {
     .chat-flex-row(@chat-space-sm);
     margin-bottom: @chat-space-sm;
     font-weight: 600;
-    color: var(--avocado-text-dark);
+    color: var(--chat-text-dark);
   }
 
   &-events {
@@ -4245,7 +4245,7 @@ html.ChatComposerFront {
     border-radius: @chat-radius-sm;
     background: none;
     text-align: left;
-    color: var(--avocado-text-dark);
+    color: var(--chat-text-dark);
     cursor: pointer;
 
     &:hover:not(:disabled) {
@@ -4258,7 +4258,7 @@ html.ChatComposerFront {
 
     &-when {
       font-size: @chat-font-label;
-      color: var(--avocado-muted-label);
+      color: var(--chat-muted-label);
     }
   }
 
@@ -4273,5 +4273,5 @@ html.ChatComposerFront {
   .chat-flex-row(6px);
   padding: 4px 12px 0;
   font-size: @chat-font-label;
-  color: var(--avocado-muted-label);
+  color: var(--chat-muted-label);
 }
