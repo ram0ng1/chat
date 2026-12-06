@@ -51,6 +51,30 @@ class MessageMention extends AbstractModel
         'created_at' => 'datetime',
     ];
 
+    /**
+     * O banco não garante a forma (cada tipo com o seu id e só ele), então o
+     * model garante: uma linha `user` sem usuário contaria menção para ninguém.
+     */
+    #[\Override]
+    protected static function booted(): void
+    {
+        static::saving(function (self $mention) {
+            if (! $mention->hasValidShape()) {
+                throw new \DomainException('Invalid chat mention shape for type "'.$mention->type.'".');
+            }
+        });
+    }
+
+    public function hasValidShape(): bool
+    {
+        return match ($this->type) {
+            self::TYPE_USER  => $this->user_id !== null && $this->group_id === null,
+            self::TYPE_GROUP => $this->group_id !== null && $this->user_id === null,
+            self::TYPE_HERE, self::TYPE_ALL => $this->user_id === null && $this->group_id === null,
+            default => false,
+        };
+    }
+
     public function isChannelWide(): bool
     {
         return in_array($this->type, [self::TYPE_HERE, self::TYPE_ALL], true);

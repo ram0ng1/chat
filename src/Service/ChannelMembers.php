@@ -116,6 +116,12 @@ class ChannelMembers
             throw new ForbiddenException();
         }
 
+        // Em conversa direta, `controls()` é só a permissão global de moderar:
+        // ela não basta para tirar quem abriu a conversa. Só admin.
+        if ($channel->isDirect() && (int) $channel->creator_id === (int) $user->id && ! $actor->isAdmin()) {
+            throw new ForbiddenException();
+        }
+
         $target = $this->visibleMembership($channel, $actor, $user);
 
         // Mesma regra dentro da sala: moderador do canal não expulsa o dono nem

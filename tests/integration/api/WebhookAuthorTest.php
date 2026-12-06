@@ -66,13 +66,13 @@ class WebhookAuthorTest extends TestCase
         ]);
     }
 
-    private function deliver(string $key): int
+    private function deliver(string $key, mixed $text = 'hello from CI'): int
     {
         $this->app()->getContainer()->make(Repository::class)->clear();
 
         return $this->send(
             $this->request('POST', '/api/chat/hooks/'.$key, [
-                'json' => ['text' => 'hello from CI'],
+                'json' => ['text' => $text],
             ])
         )->getStatusCode();
     }
@@ -154,5 +154,12 @@ class WebhookAuthorTest extends TestCase
 
         $this->assertSame(200, $patch(null));
         $this->assertNull(Webhook::query()->findOrFail(1)->user_id);
+    }
+
+    public function test_a_text_that_is_not_a_string_is_refused(): void
+    {
+        $this->assertSame(422, $this->deliver(self::KEY_BOT, ['a', 'b']));
+        $this->assertSame(422, $this->deliver(self::KEY_BOT, ['nested' => 'object']));
+        $this->assertSame(0, Message::query()->where('webhook_id', 1)->count());
     }
 }

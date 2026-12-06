@@ -33,10 +33,13 @@ class DirectConversationMembersTest extends TestCase
     private const PARTNER = 4;
     private const THIRD = 5;
     private const OUTSIDER = 6;
+    private const MODERATOR = 7;
 
     private const DM_WITH_HISTORY = 1;
     private const DM_EMPTY = 2;
     private const GROUP_DM = 3;
+    private const DM_WITH_MODERATOR = 4;
+    private const GROUP_WITH_MODERATOR = 5;
 
     protected function setUp(): void
     {
@@ -56,15 +59,22 @@ class DirectConversationMembersTest extends TestCase
                 $user(self::PARTNER, 'partner'),
                 $user(self::THIRD, 'third'),
                 $user(self::OUTSIDER, 'outsider'),
+                $user(self::MODERATOR, 'moderator'),
+            ],
+            'group_user' => [
+                ['user_id' => self::MODERATOR, 'group_id' => Group::MODERATOR_ID],
             ],
             'group_permission' => [
                 ['group_id' => Group::MEMBER_ID, 'permission' => 'ramon-chat.use'],
                 ['group_id' => Group::MEMBER_ID, 'permission' => 'ramon-chat.startDirect'],
+                ['group_id' => Group::MODERATOR_ID, 'permission' => 'ramon-chat.moderate'],
             ],
             'chat_channels' => [
                 ['id' => self::DM_WITH_HISTORY, 'type' => 'direct', 'creator_id' => self::CREATOR, 'status' => 'open', 'messages_count' => 1, 'created_at' => $now, 'updated_at' => $now],
                 ['id' => self::DM_EMPTY, 'type' => 'direct', 'creator_id' => self::CREATOR, 'status' => 'open', 'messages_count' => 0, 'created_at' => $now, 'updated_at' => $now],
                 ['id' => self::GROUP_DM, 'type' => 'direct', 'creator_id' => self::CREATOR, 'status' => 'open', 'messages_count' => 1, 'created_at' => $now, 'updated_at' => $now],
+                ['id' => self::DM_WITH_MODERATOR, 'type' => 'direct', 'creator_id' => self::PARTNER, 'status' => 'open', 'messages_count' => 1, 'created_at' => $now, 'updated_at' => $now],
+                ['id' => self::GROUP_WITH_MODERATOR, 'type' => 'direct', 'creator_id' => self::CREATOR, 'status' => 'open', 'messages_count' => 1, 'created_at' => $now, 'updated_at' => $now],
             ],
             'chat_channel_user' => [
                 $member(self::DM_WITH_HISTORY, self::CREATOR),
@@ -74,33 +84,40 @@ class DirectConversationMembersTest extends TestCase
                 $member(self::GROUP_DM, self::CREATOR),
                 $member(self::GROUP_DM, self::PARTNER),
                 $member(self::GROUP_DM, self::THIRD),
+                $member(self::DM_WITH_MODERATOR, self::PARTNER),
+                $member(self::DM_WITH_MODERATOR, self::MODERATOR),
+                $member(self::GROUP_WITH_MODERATOR, self::CREATOR),
+                $member(self::GROUP_WITH_MODERATOR, self::PARTNER),
+                $member(self::GROUP_WITH_MODERATOR, self::MODERATOR),
             ],
             'chat_messages' => [
                 ['id' => 1, 'channel_id' => self::DM_WITH_HISTORY, 'user_id' => self::PARTNER, 'number' => 1, 'type' => 'text', 'content' => '<t>só entre nós</t>', 'created_at' => $now, 'updated_at' => $now],
                 ['id' => 2, 'channel_id' => self::GROUP_DM, 'user_id' => self::PARTNER, 'number' => 1, 'type' => 'text', 'content' => '<t>oi grupo</t>', 'created_at' => $now, 'updated_at' => $now],
+                ['id' => 3, 'channel_id' => self::DM_WITH_MODERATOR, 'user_id' => self::PARTNER, 'number' => 1, 'type' => 'text', 'content' => '<t>particular</t>', 'created_at' => $now, 'updated_at' => $now],
+                ['id' => 4, 'channel_id' => self::GROUP_WITH_MODERATOR, 'user_id' => self::PARTNER, 'number' => 1, 'type' => 'text', 'content' => '<t>oi</t>', 'created_at' => $now, 'updated_at' => $now],
             ],
         ]);
     }
 
-    private function invite(int $channelId, int $userId): ResponseInterface
+    private function invite(int $channelId, int $userId, int $actor = self::CREATOR): ResponseInterface
     {
         $this->app()->getContainer()->make(Repository::class)->clear();
 
         return $this->send(
             $this->request('POST', '/api/chat-channels/'.$channelId.'/members', [
-                'authenticatedAs' => self::CREATOR,
+                'authenticatedAs' => $actor,
                 'json'            => ['data' => ['attributes' => ['userIds' => [$userId]]]],
             ])
         );
     }
 
-    private function remove(int $channelId, int $userId): ResponseInterface
+    private function remove(int $channelId, int $userId, int $actor = self::CREATOR): ResponseInterface
     {
         $this->app()->getContainer()->make(Repository::class)->clear();
 
         return $this->send(
             $this->request('POST', '/api/chat-channels/'.$channelId.'/members/remove', [
-                'authenticatedAs' => self::CREATOR,
+                'authenticatedAs' => $actor,
                 'json'            => ['data' => ['attributes' => ['userId' => $userId]]],
             ])
         );
@@ -152,5 +169,36 @@ class DirectConversationMembersTest extends TestCase
         );
 
         $this->assertSame(422, $response->getStatusCode());
+    }
+
+    public function test_a_moderator_in_a_one_to_one_with_history_cannot_call_anyone(): void
+    {
+        $this->assertSame(403, $this->invite(self::DM_WITH_MODERATOR, self::THIRD, self::MODERATOR)->getStatusCode());
+        $this->assertSame(0, $this->database()->table('chat_channel_invites')->where('channel_id', self::DM_WITH_MODERATOR)->count());
+    }
+
+    public function test_a_moderator_cannot_remove_the_creator_from_a_one_to_one(): void
+    {
+        $this->assertSame(403, $this->remove(self::DM_WITH_MODERATOR, self::PARTNER, self::MODERATOR)->getStatusCode());
+        $this->assertNull($this->database()->table('chat_channel_user')->where('channel_id', self::DM_WITH_MODERATOR)->where('user_id', self::PARTNER)->value('left_at'));
+    }
+
+    public function test_a_moderator_cannot_remove_the_creator_from_a_group(): void
+    {
+        $this->assertSame(403, $this->remove(self::GROUP_WITH_MODERATOR, self::CREATOR, self::MODERATOR)->getStatusCode());
+        $this->assertNull($this->database()->table('chat_channel_user')->where('channel_id', self::GROUP_WITH_MODERATOR)->where('user_id', self::CREATOR)->value('left_at'));
+    }
+
+    public function test_a_moderator_in_a_group_can_still_remove_someone_else(): void
+    {
+        $this->assertSame(200, $this->remove(self::GROUP_WITH_MODERATOR, self::PARTNER, self::MODERATOR)->getStatusCode());
+    }
+
+    public function test_a_moderator_outside_the_conversation_cannot_call_anyone(): void
+    {
+        $status = $this->invite(self::GROUP_DM, self::OUTSIDER, self::MODERATOR)->getStatusCode();
+
+        $this->assertContains($status, [403, 404]);
+        $this->assertSame(0, $this->database()->table('chat_channel_invites')->where('channel_id', self::GROUP_DM)->count());
     }
 }

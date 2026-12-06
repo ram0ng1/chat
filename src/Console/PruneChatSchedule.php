@@ -16,6 +16,8 @@ class PruneChatSchedule
     public function __invoke(Event $event): void
     {
         // 03:30 mantém um job destrutivo longe do horário de pico.
-        $event->daily()->at('03:30');
+        // Sem sobreposição: numa base grande a rodada pode passar de 24 h, e duas
+        // ao mesmo tempo apagariam e recontariam as mesmas linhas.
+        $event->daily()->at('03:30')->withoutOverlapping();
     }
 }

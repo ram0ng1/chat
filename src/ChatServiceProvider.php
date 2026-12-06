@@ -14,20 +14,12 @@ use Flarum\Foundation\AbstractServiceProvider;
 use Flarum\Foundation\Config;
 use Flarum\Formatter\Formatter;
 use Flarum\Http\UrlGenerator;
-use Illuminate\Contracts\Cache\Repository as CacheRepository;
-use Illuminate\Contracts\Cache\Store;
-use Ramon\Chat\Service\RateLimiter;
 
 class ChatServiceProvider extends AbstractServiceProvider
 {
     #[\Override]
     public function register(): void
     {
-        // O RateLimiter precisa do Store cru; o Flarum registra um Repository.
-        $this->container->when(RateLimiter::class)
-            ->needs(Store::class)
-            ->give(fn () => $this->container->make(CacheRepository::class)->getStore());
-
         // Instância única para as policies compartilharem o memo. Em worker longo
         // ela sobrevive entre requests, por isso a chave é o objeto User, não o id.
         $this->container->singleton(Access\VisibilityCache::class);
