@@ -26,7 +26,8 @@ use Ramon\Chat\ThreadUser;
 use Ramon\Chat\Upload;
 
 /**
- * O único caminho por onde mensagens de usuários entram num canal.
+ * O único caminho por onde mensagens entram num canal: send() para usuários,
+ * sendSystem() para mensagens de sistema e sendAs() para avisos e webhooks.
  *
  * Validação, rate limit, menções, threads, anexos, contadores e não lidas
  * precisam acontecer juntos ou não acontecer.
@@ -200,6 +201,41 @@ class MessageDispatcher
     }
 
     /**
+     * Publica uma mensagem já montada por uma integração: aviso de discussão ou
+     * webhook de entrada. Validação de conteúdo, rate limit e menções são regras
+     * de quem digita e ficam com o chamador. O resto é igual ao send(): gravação,
+     * contador do canal e não lidas na mesma transação, e o evento só depois do
+     * commit.
+     *
+     * @param  (callable(Message): void)|null  $alongside  escrita que precisa entrar
+     *                                                     junto (ex.: a entrega do webhook)
+     */
+    public function sendAs(Channel $channel, Message $message, ?User $actor, ?callable $alongside = null): Message
+    {
+        $message = Message::query()->getConnection()->transaction(function () use ($channel, $message, $alongside) {
+            $message->save();
+
+            $message->setRelation('channel', $channel);
+
+            $channel->recordNewMessage($message);
+
+            // Aviso e integração também contam como não lida; sem isso o canal nunca
+            // ganharia badge.
+            $this->unread->recordNewMessage($message);
+
+            if ($alongside !== null) {
+                $alongside($message);
+            }
+
+            return $message;
+        });
+
+        $this->events->dispatch(new MessageWasSent($message, $actor));
+
+        return $message;
+    }
+
+    /**
      * Vincula uploads pendentes à mensagem. Só os do próprio autor e ainda soltos,
      * para ninguém pegar o arquivo de outro pelo id.
      *
@@ -270,15 +306,9 @@ class MessageDispatcher
     }
 
     /**
-     * Recusa shortcode de sticker de quem não pode enviar sticker. Esconder o
-     * botão não basta: o shortcode é texto e vai direto pela API. Só conta
-     * shortcode de sticker real, e sem o ramon/stickers nada é checado.
-     *
-     * @throws ValidationException
-     */
-    /**
      * As checagens de conteúdo do envio, para a edição: limites de tamanho,
      * permissão de sticker e rate limit. Sem elas o PATCH contornaria as três.
+     *
      * @throws ValidationException
      */
     public function assertMayRevise(Channel $channel, User $actor, string $content): void
@@ -290,6 +320,13 @@ class MessageDispatcher
         $this->rateLimiter->assertWithinLimit($actor);
     }
 
+    /**
+     * Recusa shortcode de sticker de quem não pode enviar sticker. Esconder o
+     * botão não basta: o shortcode é texto e vai direto pela API. Só conta
+     * shortcode de sticker real, e sem o ramon/stickers nada é checado.
+     *
+     * @throws ValidationException
+     */
     protected function assertMaySendStickers(User $actor, string $content): void
     {
         if ($content === '' || $actor->hasPermission('ramon-chat.sendStickers')) {
