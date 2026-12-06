@@ -395,7 +395,7 @@ class ChannelHardeningTest extends TestCase
         $this->invite(self::CH_PRIVATE, self::OWNER, [self::MEMBER]);
 
         $decline = $this->send(
-            $this->request('POST', '/api/chat/invites/'.self::CH_PRIVATE.'/decline', [
+            $this->request('POST', '/api/chat-channels/'.self::CH_PRIVATE.'/invites/decline', [
                 'authenticatedAs' => self::MEMBER,
             ])
         );

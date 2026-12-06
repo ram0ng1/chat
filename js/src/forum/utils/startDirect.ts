@@ -18,10 +18,10 @@ export async function startDirect(users: User[]): Promise<boolean> {
   try {
     const payload = await app.request<{
       data?: { id?: string };
-      meta?: { created?: boolean; serialized?: boolean };
+      meta?: { created?: boolean };
     }>({
       method: 'POST',
-      url: `${app.forum.attribute('apiUrl')}/chat/direct`,
+      url: `${app.forum.attribute('apiUrl')}/chat-channels/direct`,
       body: { data: { attributes: { userIds: users.map((user) => Number(user.id())) } } },
     });
 
@@ -29,16 +29,14 @@ export async function startDirect(users: User[]): Promise<boolean> {
 
     if (!channelId) return false;
 
-    // O endpoint serializa o canal encontrado ou criado, então a conversa chega com o
-    // POST (ver StartDirectController::serialize).
+    // O endpoint responde com o canal encontrado ou criado, já serializado, então a
+    // conversa chega com o POST.
     let channel: Channel | null = null;
 
-    if (payload.meta?.serialized) {
-      try {
-        channel = app.store.pushPayload(payload as never) as unknown as Channel;
-      } catch {
-        // Cai no fetch abaixo.
-      }
+    try {
+      channel = app.store.pushPayload(payload as never) as unknown as Channel;
+    } catch {
+      // Cai no fetch abaixo.
     }
 
     if (!channel) {

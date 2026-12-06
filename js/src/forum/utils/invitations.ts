@@ -7,8 +7,8 @@ import chatState from '../state/chat';
  * Resposta a convites de canal, compartilhada pela notificação, pelo composer do
  * canal público convidado, pelo card de navegação e pelo menu do canal.
  *
- * Aceitar usa a rota de convite, não `join`: canal privado não é visível para quem
- * não entrou, então o endpoint de join nunca o encontraria.
+ * Aceitar usa o endpoint de convite, não `join`: em canal privado a autorização é o
+ * convite, e `join` exigiria a permissão de entrar no canal.
  */
 
 /**
@@ -19,7 +19,7 @@ import chatState from '../state/chat';
 export async function acceptInvitation(channelId: number): Promise<Channel | null> {
   const payload = await app.request<any>({
     method: 'POST',
-    url: `${app.forum.attribute('apiUrl')}/chat/invites/${channelId}/accept`,
+    url: `${app.forum.attribute('apiUrl')}/chat-channels/${channelId}/invites/accept`,
   });
 
   const channel = adoptChannelPayload(payload);
@@ -32,7 +32,7 @@ export async function acceptInvitation(channelId: number): Promise<Channel | nul
 export async function declineInvitation(channelId: number): Promise<void> {
   await app.request({
     method: 'POST',
-    url: `${app.forum.attribute('apiUrl')}/chat/invites/${channelId}/decline`,
+    url: `${app.forum.attribute('apiUrl')}/chat-channels/${channelId}/invites/decline`,
   });
 
   const channel = chatState.channel(channelId);

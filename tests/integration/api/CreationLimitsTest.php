@@ -89,13 +89,13 @@ class CreationLimitsTest extends TestCase
         $this->app()->getContainer()->make(Repository::class)->clear();
 
         for ($id = 100; $id < 120; $id++) {
-            $this->assertSame(201, $this->post('/api/chat/direct', ['data' => ['attributes' => ['userIds' => [$id]]]])->getStatusCode());
+            $this->assertSame(201, $this->post('/api/chat-channels/direct', ['data' => ['attributes' => ['userIds' => [$id]]]])->getStatusCode());
         }
 
-        $this->assertSame(422, $this->post('/api/chat/direct', ['data' => ['attributes' => ['userIds' => [120]]]])->getStatusCode());
+        $this->assertSame(422, $this->post('/api/chat-channels/direct', ['data' => ['attributes' => ['userIds' => [120]]]])->getStatusCode());
 
         // Reabrir uma conversa que já existe não cria nada, então não conta.
-        $this->assertSame(200, $this->post('/api/chat/direct', ['data' => ['attributes' => ['userIds' => [100]]]])->getStatusCode());
+        $this->assertSame(200, $this->post('/api/chat-channels/direct', ['data' => ['attributes' => ['userIds' => [100]]]])->getStatusCode());
     }
 
     public function test_pending_attachments_are_capped(): void
