@@ -84,10 +84,20 @@ class MessageTextFilter extends AbstractFulltextFilter
         // e a barra invertida muda de sentido entre os bancos.
         $like = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $value).'%';
 
-        $query = $state->getQuery();
+        // SQL literal, sem nada interpolado (regra do Semgrep do projeto). A coluna
+        // vai sem tabela: a query do MessageSearcher só lê `chat_messages`, sem
+        // join, então `content` não é ambíguo, e o prefixo de tabela não importa.
+        $state->getQuery()->whereRaw("content like ? escape '!'", [$like]);
 
-        $query->whereRaw($query->getGrammar()->wrap('chat_messages.content')." like ? escape '!'", [$like]);
+        $this->newestFirst($state);
+    }
 
+    /**
+     * Mais novas primeiro, a mesma ordem que o fórum pede (`sort=-id`). A
+     * relevância ficaria em `orderByRaw` com a coluna no texto do SQL.
+     */
+    private function newestFirst(DatabaseSearchState $state): void
+    {
         $state->setDefaultSort(fn (Builder $query) => $query->orderByDesc('chat_messages.id'));
     }
 
@@ -110,31 +120,22 @@ class MessageTextFilter extends AbstractFulltextFilter
             return;
         }
 
-        $query = $state->getQuery();
-        $column = $query->getGrammar()->wrap('chat_messages.content');
+        // `match (...) against (? in boolean mode)`, montado pelo Query Builder.
+        $state->getQuery()->whereFullText('chat_messages.content', $words, ['mode' => 'boolean']);
 
-        $query->whereRaw("MATCH($column) AGAINST (? IN BOOLEAN MODE)", [$words]);
-
-        $state->setDefaultSort(function (Builder $query) use ($column, $words) {
-            $query->orderByRaw("MATCH($column) AGAINST (?) desc", [$words]);
-        });
+        $this->newestFirst($state);
     }
 
     protected function pgsql(DatabaseSearchState $state, string $value): void
     {
+        // `to_tsvector('<config>', content) @@ plainto_tsquery('<config>', ?)`,
+        // montado pelo Query Builder. Ele só aceita configurações conhecidas e
+        // cai em `english` nas outras; a mesma expressão do índice GIN, então o
+        // PostgreSQL o usa.
         $config = (string) ($this->settings->get('pgsql_search_configuration') ?: 'english');
 
-        $query = $state->getQuery();
-        $column = $query->getGrammar()->wrap('chat_messages.content');
+        $state->getQuery()->whereFullText('chat_messages.content', $value, ['language' => $config]);
 
-        $vector = "to_tsvector(?::regconfig, $column)";
-        $tsquery = 'plainto_tsquery(?::regconfig, ?)';
-        $bindings = [$config, $config, $value];
-
-        $query->whereRaw("$vector @@ $tsquery", $bindings);
-
-        $state->setDefaultSort(function (Builder $query) use ($vector, $tsquery, $bindings) {
-            $query->orderByRaw("ts_rank($vector, $tsquery) desc", $bindings);
-        });
+        $this->newestFirst($state);
     }
 }
