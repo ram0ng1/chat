@@ -13,11 +13,12 @@
     "dev": "webpack --mode development --watch",
     "build": "webpack --mode production",
     "analyze": "cross-env ANALYZER=true npm run build",
-    "format": "prettier --write src",
-    "format-check": "prettier --check src",
+    "format": "prettier --write src tests",
+    "format-check": "prettier --check src tests",
     "clean-typings": "node -e \"require('fs').rmSync('dist-typings',{recursive:true,force:true})\"",
     "build-typings": "npm run clean-typings && tsc -p .",
-    "check-typings": "tsc --noEmit --emitDeclarationOnly false -p ."
+    "check-typings": "tsc --noEmit --emitDeclarationOnly false -p .",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test \"tests/**/*.test.ts\""
   },
   "devDependencies": {
     "@flarum/prettier-config": "^1.0.0",
