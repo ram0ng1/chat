@@ -2,6 +2,8 @@ import type Channel from '../../common/models/Channel';
 import type Message from '../../common/models/Message';
 import type Thread from '../../common/models/Thread';
 import type Upload from '../../common/models/Upload';
+import ComposerState from './ComposerState';
+import TypingState, { type TypingEntry } from './TypingState';
 /** Janela de mensagens carregada de um canal e o estado de paginação. */
 interface ChannelStream {
     messages: Message[];
@@ -20,17 +22,6 @@ interface ChannelStream {
      */
     stale: boolean;
 }
-interface TypingEntry {
-    username: string;
-    /** Epoch ms após o qual o indicador sai. */
-    expiresAt: number;
-    /**
-     * Redesenho agendado para quando expira. `typistsIn()` só descarta entradas
-     * vencidas quando chamado, e quem para de digitar não gera evento; sem o timer o
-     * nome ficaria na tela.
-     */
-    timer: number;
-}
 /**
  * Fonte única de verdade da UI do chat. Os componentes leem daqui e ficam só de
  * apresentação; paginação, leitura, envio otimista e reconciliação de realtime num
@@ -46,12 +37,10 @@ export default class ChatState {
      * servidor. Devolver `this.channels` não basta: no início ele ainda está vazio.
      */
     private channelsRequest;
-    /**
-     * Se os rascunhos já foram buscados na sessão. O composer os grava ao mudar, então
-     * a cópia em memória é a mais nova; buscar de novo poderia sobrescrevê-la.
-     */
-    private draftsLoaded;
-    private draftsRequest;
+    /** Rascunhos, resposta/edição e anexos pendentes dos composers. */
+    readonly composer: ComposerState;
+    /** Indicadores de digitação. */
+    readonly typingState: TypingState;
     /** A sidebar veio do snapshot local; rebusca no primeiro uso. */
     private channelsStale;
     /** Canais cuja prévia de fixada veio do snapshot local. */
@@ -83,10 +72,10 @@ export default class ChatState {
      * pode ter total sem prévia se o request da prévia falhou.
      */
     private pinnedTotals;
-    /** Rascunhos do composer, por `channelId` ou `channelId:threadId`. */
-    drafts: Record<string, string>;
-    /** Indicadores de digitação, por id de canal e depois de usuário. */
-    typing: Record<number, Record<number, TypingEntry>>;
+    /** Rascunhos do composer, por `channelId` ou `channelId:threadId`. Mantido por compatibilidade. */
+    get drafts(): Record<string, string>;
+    /** Indicadores de digitação, por id de canal e depois de usuário. Mantido por compatibilidade. */
+    get typing(): Record<number, Record<number, TypingEntry>>;
     /** Canal e tópico em exibição. */
     activeChannelId: number | null;
     activeThreadId: number | null;
@@ -115,23 +104,6 @@ export default class ChatState {
     /** Modo de seleção, para citar/copiar/mover. */
     selecting: boolean;
     selected: Set<number>;
-    /**
-     * Mensagem sendo respondida ou editada, por escopo do composer (a mesma chave
-     * `channelId` / `channelId:threadId` dos rascunhos). Por escopo porque o canal e
-     * um tópico aberto desenham dois composers sobre este estado.
-     */
-    private replyTargets;
-    private editTargets;
-    /**
-     * Escopos cujo próximo envio deve abrir um tópico novo. Responder e ramificar
-     * preparam igual (ambos põem um alvo em `replyTargets`), então isto os distingue.
-     */
-    private branchTargets;
-    /**
-     * Anexos preparados e ainda não enviados, por conversa (`draftKey`), para um
-     * anexo de uma DM não sair na próxima mensagem de outro canal.
-     */
-    private pendingUploadsByKey;
     /**
      * Linhas otimistas aguardando resposta, por token gerado no cliente. Aparecem
      * esmaecidas e são trocadas no lugar quando dá certo.
@@ -229,7 +201,6 @@ export default class ChatState {
      */
     private pushDocument;
     private hydrateChannels;
-    private hydrateDrafts;
     /**
      * Semeia uma janela de mensagens a partir de uma página pré-carregada. A página
      * vem do mais novo para o mais antigo e é invertida, como em `fetchInto`.
@@ -454,41 +425,17 @@ export default class ChatState {
     removePendingUpload(channelId: number, threadId: number | null, id: number): void;
     replyingTo(channelId: number, threadId?: number | null): Message | null;
     editing(channelId: number, threadId?: number | null): Message | null;
-    /** Se a resposta preparada começou como ramificação, não como resposta. */
     branchingFrom(channelId: number, threadId?: number | null): boolean;
-    /**
-     * Responder e editar se excluem dentro de um escopo. `branch` indica que veio de
-     * "responder em tópico"; só o composer lê, para decidir se o envio abre um tópico
-     * (ver ChatComposer.submit()).
-     */
     setReplyingTo(channelId: number, message: Message | null, threadId?: number | null, branch?: boolean): void;
     setEditing(channelId: number, message: Message | null, threadId?: number | null): void;
     clearContext(channelId: number, threadId?: number | null): void;
     draft(channelId: number, threadId?: number | null): string;
     setDraft(channelId: number, content: string, threadId?: number | null): void;
     clearDraft(channelId: number, threadId?: number | null): void;
-    private draftTimer;
-    /**
-     * Com debounce para uma tecla não virar request. Rascunhos ficam no servidor para
-     * seguir o usuário entre dispositivos, mas não valem uma gravação por caractere.
-     */
-    private persistDraft;
-    /**
-     * Restaura os rascunhos, no máximo uma vez por sessão. Rebuscar a cada visita
-     * competia com uma gravação ainda não concluída e podia trazer a revisão anterior.
-     */
     loadDrafts(): Promise<void>;
-    private fetchDrafts;
-    /** Quem está digitando no canal, sem as entradas vencidas. */
     typistsIn(channelId: number): string[];
     noteTyping(channelId: number, userId: number, username: string, typing: boolean, expiresIn?: number): void;
-    /**
-     * Remove quem digitava na hora: acabou de enviar. Esperar expirar deixaria
-     * "X está digitando…" embaixo da mensagem de X.
-     */
     clearTyping(channelId: number, userId: number): void;
-    private typingSentAt;
-    /** Avisa que está digitando, no máximo a cada 3s; sem isso seria um request por tecla. */
     announceTyping(channelId: number): void;
     toggleSelecting(on?: boolean): void;
     toggleSelected(messageId: number): void;

@@ -6,6 +6,8 @@ import type Thread from '../../common/models/Thread';
 import type Upload from '../../common/models/Upload';
 import { ownAlert } from '../../common/utils/ownAlert';
 import { purgeSnapshots, readSnapshot, serialize, writeSnapshot, type Document, signedOutSince } from '../utils/snapshot';
+import ComposerState from './ComposerState';
+import TypingState, { type TypingEntry } from './TypingState';
 
 /** Janela de mensagens carregada de um canal e o estado de paginação. */
 interface ChannelStream {
@@ -24,18 +26,6 @@ interface ChannelStream {
    * resposta do servidor na primeira exibição; ver loadChannel() e revalidateStream().
    */
   stale: boolean;
-}
-
-interface TypingEntry {
-  username: string;
-  /** Epoch ms após o qual o indicador sai. */
-  expiresAt: number;
-  /**
-   * Redesenho agendado para quando expira. `typistsIn()` só descarta entradas
-   * vencidas quando chamado, e quem para de digitar não gera evento; sem o timer o
-   * nome ficaria na tela.
-   */
-  timer: number;
 }
 
 const PAGE_SIZE = 50;
@@ -85,12 +75,11 @@ export default class ChatState {
    */
   private channelsRequest: Promise<Channel[]> | null = null;
 
-  /**
-   * Se os rascunhos já foram buscados na sessão. O composer os grava ao mudar, então
-   * a cópia em memória é a mais nova; buscar de novo poderia sobrescrevê-la.
-   */
-  private draftsLoaded = false;
-  private draftsRequest: Promise<void> | null = null;
+  /** Rascunhos, resposta/edição e anexos pendentes dos composers. */
+  readonly composer = new ComposerState();
+
+  /** Indicadores de digitação. */
+  readonly typingState = new TypingState();
 
   /** A sidebar veio do snapshot local; rebusca no primeiro uso. */
   private channelsStale = false;
@@ -133,11 +122,15 @@ export default class ChatState {
    */
   private pinnedTotals: Record<number, number> = {};
 
-  /** Rascunhos do composer, por `channelId` ou `channelId:threadId`. */
-  drafts: Record<string, string> = {};
+  /** Rascunhos do composer, por `channelId` ou `channelId:threadId`. Mantido por compatibilidade. */
+  get drafts(): Record<string, string> {
+    return this.composer.drafts;
+  }
 
-  /** Indicadores de digitação, por id de canal e depois de usuário. */
-  typing: Record<number, Record<number, TypingEntry>> = {};
+  /** Indicadores de digitação, por id de canal e depois de usuário. Mantido por compatibilidade. */
+  get typing(): Record<number, Record<number, TypingEntry>> {
+    return this.typingState.entries;
+  }
 
   /** Canal e tópico em exibição. */
   activeChannelId: number | null = null;
@@ -172,26 +165,6 @@ export default class ChatState {
   /** Modo de seleção, para citar/copiar/mover. */
   selecting = false;
   selected: Set<number> = new Set();
-
-  /**
-   * Mensagem sendo respondida ou editada, por escopo do composer (a mesma chave
-   * `channelId` / `channelId:threadId` dos rascunhos). Por escopo porque o canal e
-   * um tópico aberto desenham dois composers sobre este estado.
-   */
-  private replyTargets: Record<string, Message> = {};
-  private editTargets: Record<string, Message> = {};
-
-  /**
-   * Escopos cujo próximo envio deve abrir um tópico novo. Responder e ramificar
-   * preparam igual (ambos põem um alvo em `replyTargets`), então isto os distingue.
-   */
-  private branchTargets: Record<string, true> = {};
-
-  /**
-   * Anexos preparados e ainda não enviados, por conversa (`draftKey`), para um
-   * anexo de uma DM não sair na próxima mensagem de outro canal.
-   */
-  private pendingUploadsByKey: Record<string, Upload[]> = {};
 
   /**
    * Linhas otimistas aguardando resposta, por token gerado no cliente. Aparecem
@@ -384,7 +357,7 @@ export default class ChatState {
 
     try {
       this.hydrateChannels(boot.channels);
-      this.hydrateDrafts(boot.drafts);
+      this.composer.hydrate(boot.drafts);
 
       const channelId = Number(boot.channelId ?? 0);
 
@@ -588,24 +561,6 @@ export default class ChatState {
 
     this.channels = channels;
     this.channelsLoaded = true;
-  }
-
-  private hydrateDrafts(document: unknown): void {
-    if (this.draftsLoaded) return;
-
-    const rows = (document as { data?: unknown })?.data;
-
-    if (!Array.isArray(rows)) return;
-
-    for (const row of rows) {
-      const { channelId, threadId, content } = row?.attributes ?? {};
-
-      if (channelId && content) {
-        this.drafts[this.draftKey(Number(channelId), threadId ? Number(threadId) : null)] = content;
-      }
-    }
-
-    this.draftsLoaded = true;
   }
 
   /**
@@ -1436,7 +1391,6 @@ export default class ChatState {
     } = {}
   ): Promise<Message | null> {
     const trimmed = content.trim();
-    const uploadKey = this.draftKey(channelId, options.threadId ?? null);
     const uploadIds = this.pendingUploadsFor(channelId, options.threadId ?? null).map((u) => Number(u.id()));
 
     if (!trimmed && uploadIds.length === 0) return null;
@@ -1468,7 +1422,7 @@ export default class ChatState {
       const message = app.store.pushPayload<Message>(payload as any);
 
       this.upsertMessage(message);
-      delete this.pendingUploadsByKey[uploadKey];
+      this.composer.clearPendingUploads(channelId, options.threadId ?? null);
       this.clearContext(channelId, options.threadId ?? null);
 
       // Quem envia está em dia por definição.
@@ -1542,243 +1496,80 @@ export default class ChatState {
       });
   }
 
-  // ── Rascunhos ──
+  // ── Composer (rascunhos, resposta/edição, anexos): ver ComposerState ──
 
   draftKey(channelId: number, threadId: number | null = null): string {
-    return threadId ? `${channelId}:${threadId}` : String(channelId);
+    return this.composer.key(channelId, threadId);
   }
 
   pendingUploadsFor(channelId: number, threadId: number | null = null): Upload[] {
-    return this.pendingUploadsByKey[this.draftKey(channelId, threadId)] ?? [];
+    return this.composer.pendingUploadsFor(channelId, threadId);
   }
 
   addPendingUpload(channelId: number, threadId: number | null, upload: Upload): void {
-    const key = this.draftKey(channelId, threadId);
-
-    this.pendingUploadsByKey[key] = [...(this.pendingUploadsByKey[key] ?? []), upload];
+    this.composer.addPendingUpload(channelId, threadId, upload);
   }
 
   removePendingUpload(channelId: number, threadId: number | null, id: number): void {
-    const key = this.draftKey(channelId, threadId);
-
-    this.pendingUploadsByKey[key] = (this.pendingUploadsByKey[key] ?? []).filter((u) => Number(u.id()) !== id);
+    this.composer.removePendingUpload(channelId, threadId, id);
   }
 
-  // ── Contexto do composer (resposta / edição), por escopo ──
-
   replyingTo(channelId: number, threadId: number | null = null): Message | null {
-    return this.replyTargets[this.draftKey(channelId, threadId)] ?? null;
+    return this.composer.replyingTo(channelId, threadId);
   }
 
   editing(channelId: number, threadId: number | null = null): Message | null {
-    return this.editTargets[this.draftKey(channelId, threadId)] ?? null;
+    return this.composer.editing(channelId, threadId);
   }
 
-  /** Se a resposta preparada começou como ramificação, não como resposta. */
   branchingFrom(channelId: number, threadId: number | null = null): boolean {
-    return this.branchTargets[this.draftKey(channelId, threadId)] === true;
+    return this.composer.branchingFrom(channelId, threadId);
   }
 
-  /**
-   * Responder e editar se excluem dentro de um escopo. `branch` indica que veio de
-   * "responder em tópico"; só o composer lê, para decidir se o envio abre um tópico
-   * (ver ChatComposer.submit()).
-   */
   setReplyingTo(channelId: number, message: Message | null, threadId: number | null = null, branch = false): void {
-    const key = this.draftKey(channelId, threadId);
-
-    delete this.editTargets[key];
-    delete this.branchTargets[key];
-
-    if (message) {
-      this.replyTargets[key] = message;
-
-      if (branch) this.branchTargets[key] = true;
-    } else {
-      delete this.replyTargets[key];
-    }
+    this.composer.setReplyingTo(channelId, message, threadId, branch);
   }
 
   setEditing(channelId: number, message: Message | null, threadId: number | null = null): void {
-    const key = this.draftKey(channelId, threadId);
-
-    delete this.replyTargets[key];
-    delete this.branchTargets[key];
-
-    if (message) {
-      this.editTargets[key] = message;
-    } else {
-      delete this.editTargets[key];
-    }
+    this.composer.setEditing(channelId, message, threadId);
   }
 
   clearContext(channelId: number, threadId: number | null = null): void {
-    const key = this.draftKey(channelId, threadId);
-
-    delete this.replyTargets[key];
-    delete this.editTargets[key];
-    delete this.branchTargets[key];
+    this.composer.clearContext(channelId, threadId);
   }
 
   draft(channelId: number, threadId: number | null = null): string {
-    return this.drafts[this.draftKey(channelId, threadId)] ?? '';
+    return this.composer.draft(channelId, threadId);
   }
 
   setDraft(channelId: number, content: string, threadId: number | null = null): void {
-    const key = this.draftKey(channelId, threadId);
-
-    if (content.trim() === '') {
-      delete this.drafts[key];
-    } else {
-      this.drafts[key] = content;
-    }
-
-    this.persistDraft(channelId, threadId, content);
+    this.composer.setDraft(channelId, content, threadId);
   }
 
   clearDraft(channelId: number, threadId: number | null = null): void {
-    delete this.drafts[this.draftKey(channelId, threadId)];
-    this.persistDraft(channelId, threadId, '');
+    this.composer.clearDraft(channelId, threadId);
   }
 
-  private draftTimer: number | null = null;
-
-  /**
-   * Com debounce para uma tecla não virar request. Rascunhos ficam no servidor para
-   * seguir o usuário entre dispositivos, mas não valem uma gravação por caractere.
-   */
-  private persistDraft(channelId: number, threadId: number | null, content: string): void {
-    if (this.draftTimer !== null) window.clearTimeout(this.draftTimer);
-
-    this.draftTimer = window.setTimeout(() => {
-      app
-        .request({
-          method: 'POST',
-          url: `${app.forum.attribute('apiUrl')}/chat-drafts`,
-          body: { data: { attributes: { channelId, threadId, content } } },
-        })
-        .catch(() => {});
-    }, 1200);
+  loadDrafts(): Promise<void> {
+    return this.composer.loadDrafts();
   }
 
-  /**
-   * Restaura os rascunhos, no máximo uma vez por sessão. Rebuscar a cada visita
-   * competia com uma gravação ainda não concluída e podia trazer a revisão anterior.
-   */
-  async loadDrafts(): Promise<void> {
-    // Rascunhos são da conta e o endpoint é autenticado. A trava fica aqui, não nos
-    // três pontos de chamada: um visitante receberia 401 como alerta de erro.
-    if (!app.session.user) return;
+  // ── Digitação: ver TypingState ──
 
-    if (this.draftsRequest) return this.draftsRequest;
-    if (this.draftsLoaded) return;
-
-    this.draftsRequest = this.fetchDrafts().finally(() => {
-      this.draftsRequest = null;
-    });
-
-    return this.draftsRequest;
-  }
-
-  private async fetchDrafts(): Promise<void> {
-    try {
-      const payload = await app.request<{ data: any[] }>({
-        method: 'GET',
-        url: `${app.forum.attribute('apiUrl')}/chat-drafts`,
-      });
-
-      for (const row of payload.data ?? []) {
-        const { channelId, threadId, content } = row.attributes ?? {};
-
-        if (channelId && content) {
-          this.drafts[this.draftKey(Number(channelId), threadId ? Number(threadId) : null)] = content;
-        }
-      }
-
-      this.draftsLoaded = true;
-    } catch {
-      // Rascunho é conveniência e não pode travar a UI. Não marca como carregado, para a
-      // próxima visita tentar de novo.
-    }
-  }
-
-  // ── Digitação ──
-
-  /** Quem está digitando no canal, sem as entradas vencidas. */
   typistsIn(channelId: number): string[] {
-    const entries = this.typing[channelId];
-
-    if (!entries) return [];
-
-    const now = Date.now();
-    const names: string[] = [];
-
-    for (const [userId, entry] of Object.entries(entries)) {
-      if (entry.expiresAt <= now) {
-        window.clearTimeout(entry.timer);
-        delete entries[Number(userId)];
-        continue;
-      }
-
-      names.push(entry.username);
-    }
-
-    return names;
+    return this.typingState.typistsIn(channelId);
   }
 
   noteTyping(channelId: number, userId: number, username: string, typing: boolean, expiresIn = 6): void {
-    if (!this.typing[channelId]) this.typing[channelId] = {};
-
-    // O que vier a seguir substitui esta entrada, então o redesenho pendente fica
-    // velho; senão cada tecla empilharia um timer.
-    const previous = this.typing[channelId][userId];
-
-    if (previous) window.clearTimeout(previous.timer);
-
-    if (!typing) {
-      delete this.typing[channelId][userId];
-
-      return;
-    }
-
-    // Um pouco depois do prazo, para o redesenho ler uma entrada já vencida.
-    const timer = window.setTimeout(() => m.redraw(), expiresIn * 1000 + 100);
-
-    this.typing[channelId][userId] = {
-      username,
-      expiresAt: Date.now() + expiresIn * 1000,
-      timer,
-    };
+    this.typingState.note(channelId, userId, username, typing, expiresIn);
   }
 
-  /**
-   * Remove quem digitava na hora: acabou de enviar. Esperar expirar deixaria
-   * "X está digitando…" embaixo da mensagem de X.
-   */
   clearTyping(channelId: number, userId: number): void {
-    this.noteTyping(channelId, userId, '', false);
+    this.typingState.clear(channelId, userId);
   }
 
-  private typingSentAt = 0;
-
-  /** Avisa que está digitando, no máximo a cada 3s; sem isso seria um request por tecla. */
   announceTyping(channelId: number): void {
-    const now = Date.now();
-
-    if (now - this.typingSentAt < 3000) return;
-
-    this.typingSentAt = now;
-
-    app
-      .request({
-        method: 'POST',
-        url: `${app.forum.attribute('apiUrl')}/chat/typing`,
-        body: { data: { attributes: { channelId, typing: true } } },
-        // Fire-and-forget: um sinal recusado (canal fechado, leitor removido) não vale
-        // alerta a cada tecla. O push do canal ou a próxima leitura resolvem.
-        errorHandler: () => {},
-      })
-      .catch(() => {});
+    this.typingState.announce(channelId);
   }
 
   // ── Seleção ──
