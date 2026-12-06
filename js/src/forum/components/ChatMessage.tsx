@@ -21,6 +21,7 @@ import { jumpToMessage, revealAndJump } from '../utils/jumpToMessage';
 import { verifiedBadge } from '../utils/integrations';
 import { messageRank, rankNameAttrs, rankTag } from '../utils/ranks';
 import { messagePreview } from '../../common/utils/preview';
+import { ownAlert } from '../../common/utils/ownAlert';
 import { refreshMessageCapabilities } from '../realtime';
 import iconLabel from '../utils/iconLabel';
 import { loadFlagMessageModal, loadImageLightbox } from '../utils/lazy';
@@ -226,6 +227,7 @@ export default class ChatMessage extends Component<ChatMessageAttrs> {
       await app.request({
         method: 'POST',
         url: `${app.forum.attribute('apiUrl')}/chat-messages/${message.id()}/purge`,
+        ...ownAlert,
       });
 
       this.attrs.state.removeMessage(Number(message.channelId()), Number(message.id()));
@@ -714,6 +716,7 @@ export default class ChatMessage extends Component<ChatMessageAttrs> {
         method: 'POST',
         url: `${app.forum.attribute('apiUrl')}/chat-messages/${message.id()}/pin`,
         body: { data: { attributes: {} } },
+        ...ownAlert,
       });
 
       app.store.pushPayload(payload);
@@ -733,6 +736,7 @@ export default class ChatMessage extends Component<ChatMessageAttrs> {
       await app.request({
         method: 'POST',
         url: `${app.forum.attribute('apiUrl')}/chat-messages/${message.id()}/delete`,
+        ...ownAlert,
       });
 
       message.pushAttributes({

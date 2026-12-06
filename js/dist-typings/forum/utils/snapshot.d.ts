@@ -26,8 +26,12 @@ export interface Snapshot {
  *
  * Limitado por profundidade, não por tipo, para pegar relações novas sozinho. Três
  * níveis alcançam `replyTo.user.groups`, o mais fundo que a lista de mensagens inclui.
+ *
+ * `keep` filtra os recursos incluídos: um recusado fica fora do documento e as
+ * relações dele não são seguidas. A linkage no recurso de origem continua, e o
+ * store só não acha o relacionado até o servidor responder.
  */
-export declare function serialize(models: Model[], depth?: number): Document;
+export declare function serialize(models: Model[], depth?: number, keep?: (resource: unknown) => boolean): Document;
 export declare function readSnapshot(userId: string): Snapshot | null;
 export declare function writeSnapshot(userId: string, snapshot: Snapshot): void;
 /**

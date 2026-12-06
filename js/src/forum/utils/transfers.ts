@@ -1,6 +1,7 @@
 import app from 'flarum/forum/app';
 
 import type Channel from '../../common/models/Channel';
+import { ownAlert } from '../../common/utils/ownAlert';
 import { adoptChannelPayload } from './invitations';
 
 /**
@@ -18,7 +19,7 @@ async function transferRequest(channelId: number | string, step: TransferStep, a
     body: { data: { attributes } },
     // Quem chama mostra a resposta do servidor (código errado diz quantas
     // tentativas restam); o alerta padrão do core duplicaria a mensagem.
-    errorHandler: () => undefined,
+    ...ownAlert,
   });
 
   return adoptChannelPayload(payload);

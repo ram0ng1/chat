@@ -8,6 +8,7 @@ import type Mithril from 'mithril';
 
 import type Message from '../../common/models/Message';
 import { messagePreview } from '../../common/utils/preview';
+import { ownAlert } from '../../common/utils/ownAlert';
 import { authorName } from '../utils/bot';
 
 export interface FlagMessageModalAttrs extends IFormModalAttrs {
@@ -138,6 +139,7 @@ export default class FlagMessageModal extends FormModal<FlagMessageModalAttrs> {
             },
           },
         },
+        ...ownAlert,
       })
       .then(() => {
         // Local, para o botão mostrar "denunciada" sem esperar o próximo fetch.

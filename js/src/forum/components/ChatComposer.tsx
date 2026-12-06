@@ -15,6 +15,7 @@ import ChatAutocomplete from './ChatAutocomplete';
 import type { Suggestion } from './ChatAutocomplete';
 import { searchEmoji } from '../utils/emoji';
 import { messagePreview } from '../../common/utils/preview';
+import { ownAlert } from '../../common/utils/ownAlert';
 import { humanDuration } from '../utils/duration';
 import { resolveMaxMessageLength } from '../utils/messageLimit';
 import { sendsOnCtrlEnter } from '../utils/shortcuts';
@@ -443,6 +444,7 @@ export default class ChatComposer extends Component<ChatComposerAttrs> {
         method: 'POST',
         url: `${app.forum.attribute('apiUrl')}/chat-channels/${channel.id()}/unarchive`,
         body: { data: { attributes: {} } },
+        ...ownAlert,
       });
 
       if (payload?.data) app.store.pushPayload(payload);
@@ -467,6 +469,7 @@ export default class ChatComposer extends Component<ChatComposerAttrs> {
         method: 'POST',
         url: `${app.forum.attribute('apiUrl')}/chat-channels/${channel.id()}/join`,
         body: { data: { attributes: {} } },
+        ...ownAlert,
       });
 
       if (!adoptChannelPayload(payload)) {
@@ -1013,6 +1016,7 @@ export default class ChatComposer extends Component<ChatComposerAttrs> {
           method: 'PATCH',
           url: `${app.forum.attribute('apiUrl')}/chat-messages/${editing.id()}`,
           body: { data: { attributes: { content } } },
+          ...ownAlert,
         });
 
         app.store.pushPayload(payload);
@@ -1099,6 +1103,7 @@ export default class ChatComposer extends Component<ChatComposerAttrs> {
           url: `${app.forum.attribute('apiUrl')}/chat/uploads`,
           body,
           serialize: (raw: any) => raw,
+          ...ownAlert,
         });
 
         const upload = app.store.pushPayload<any>(payload);

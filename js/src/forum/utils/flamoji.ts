@@ -1,6 +1,8 @@
 import app from 'flarum/forum/app';
 import type Mithril from 'mithril';
 
+import { registryModule } from './registry';
+
 /**
  * Integração opcional com pianotell/flarum-ext-flamoji, toda resolvida pelo
  * registro de exports em runtime: um `import` estático de `ext:pianotell-flamoji/…`
@@ -29,20 +31,9 @@ export interface CustomEmoji {
   title: string;
 }
 
-/**
- * Lê um módulo do registro de exports. `checkModule` em vez de `get` porque devolve
- * `false` sem lançar, e Flamoji ausente não é erro.
- */
-function registryModule(path: string): any {
-  const registry = (window as any)?.flarum?.reg;
-
-  if (!registry) return null;
-
-  try {
-    return typeof registry.checkModule === 'function' ? registry.checkModule(EXTENSION, path) : registry.get?.(EXTENSION, path);
-  } catch {
-    return null;
-  }
+/** Módulo do Flamoji no registro de exports; ausente não é erro. */
+function flamojiModule(path: string): any {
+  return registryModule(EXTENSION, path);
 }
 
 /**
@@ -51,7 +42,7 @@ function registryModule(path: string): any {
  * registrado no bundle principal no boot.
  */
 export function flamojiAvailable(): boolean {
-  return Boolean(registryModule('forum/components/FlamojiPickerButton'));
+  return Boolean(flamojiModule('forum/components/FlamojiPickerButton'));
 }
 
 /**
@@ -273,7 +264,7 @@ let buttonComponent: any = null;
 function pickerButton(): any {
   if (buttonComponent) return buttonComponent;
 
-  const Base = registryModule('forum/components/FlamojiPickerButton');
+  const Base = flamojiModule('forum/components/FlamojiPickerButton');
 
   if (!Base) return null;
 

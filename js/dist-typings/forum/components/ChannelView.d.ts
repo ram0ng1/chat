@@ -29,10 +29,18 @@ export default class ChannelView extends Component<ChannelViewAttrs> {
     /** Altura antes de inserir mensagens antigas, para restaurar a posição. */
     private heightBeforePrepend;
     private lastRenderedCount;
+    /** Última mensagem do fim do stream já vista, para anunciar só as novas. */
+    private lastTailId;
     oninit(vnode: Mithril.Vnode<ChannelViewAttrs>): void;
     onbeforeupdate(vnode: Mithril.VnodeDOM<ChannelViewAttrs, this>): void;
     oncreate(vnode: Mithril.VnodeDOM<ChannelViewAttrs>): void;
     onupdate(vnode: Mithril.VnodeDOM<ChannelViewAttrs>): void;
+    /**
+     * Põe a mensagem nova do fim do stream na live region, para o leitor de tela
+     * anunciar sem tirar o foco do composer. A primeira página, as mensagens
+     * antigas carregadas no topo e as do próprio leitor não são anunciadas.
+     */
+    protected announceNewest(root: HTMLElement, messages: Message[]): void;
     view(): Mithril.Children;
     /**
      * Faixa da mensagem fixada sob o cabeçalho, também no drawer. O clique pula

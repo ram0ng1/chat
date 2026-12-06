@@ -11,6 +11,7 @@ import { BrowseSkeleton } from './Skeletons';
 import { channelIcon } from '../utils/channelIcon';
 import { mobileTitleControl } from '../utils/toolbar';
 import { acceptInvitation, adoptChannelPayload, declineInvitation, invitationErrorText } from '../utils/invitations';
+import { ownAlert } from '../../common/utils/ownAlert';
 import { loadChannelFormModal } from '../utils/lazy';
 
 type BrowseFilter = 'all' | 'open' | 'closed' | 'archived' | 'mine';
@@ -367,11 +368,16 @@ export default class BrowseChannelsPage<CustomAttrs extends IPageAttrs = IPageAt
     }
 
     try {
-      const results = (await app.store.find('chat-channels', {
-        filter,
-        sort: '-lastMessageAt',
-        page: { limit: 50 },
-      })) as unknown as Channel[];
+      const results = (await app.store.find(
+        'chat-channels',
+        {
+          filter,
+          sort: '-lastMessageAt',
+          page: { limit: 50 },
+        },
+        undefined,
+        ownAlert
+      )) as unknown as Channel[];
 
       // Canais diretos são privados por natureza e não aparecem aqui.
       this.channels = (Array.isArray(results) ? results : []).filter((c) => c.isCategory());
@@ -409,6 +415,7 @@ export default class BrowseChannelsPage<CustomAttrs extends IPageAttrs = IPageAt
         method: 'POST',
         url: `${app.forum.attribute('apiUrl')}/chat-channels/${channel.id()}/join`,
         body: { data: { attributes: { hidden } } },
+        ...ownAlert,
       });
 
       // Registro do servidor com as flags de permissão, para o canal abrir já com

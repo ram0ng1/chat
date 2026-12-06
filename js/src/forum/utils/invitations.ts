@@ -1,6 +1,7 @@
 import app from 'flarum/forum/app';
 
 import type Channel from '../../common/models/Channel';
+import { ownAlert } from '../../common/utils/ownAlert';
 import chatState from '../state/chat';
 
 /**
@@ -9,6 +10,9 @@ import chatState from '../state/chat';
  *
  * Aceitar usa o endpoint de convite, não `join`: em canal privado a autorização é o
  * convite, e `join` exigiria a permissão de entrar no canal.
+ *
+ * Todos os chamadores mostram o próprio alerta de erro (`invitationErrorText`),
+ * por isso os requests usam `ownAlert`.
  */
 
 /**
@@ -20,6 +24,7 @@ export async function acceptInvitation(channelId: number): Promise<Channel | nul
   const payload = await app.request<any>({
     method: 'POST',
     url: `${app.forum.attribute('apiUrl')}/chat-channels/${channelId}/invites/accept`,
+    ...ownAlert,
   });
 
   const channel = adoptChannelPayload(payload);
@@ -33,6 +38,7 @@ export async function declineInvitation(channelId: number): Promise<void> {
   await app.request({
     method: 'POST',
     url: `${app.forum.attribute('apiUrl')}/chat-channels/${channelId}/invites/decline`,
+    ...ownAlert,
   });
 
   const channel = chatState.channel(channelId);

@@ -25,6 +25,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Pinned replies inside threads now show in the channel's pinned list. The list asks for `filter[includeThreadReplies]`, but no filter had that key, so the parameter was ignored and thread replies were always left out.
 - Moving messages fires `MessageWasMoved` only after the database commit. The listeners move attachment files on disk and adjust unread counts, so a move that rolled back (for example, a send racing it for the same message number) used to leave them done anyway.
 - `GET /api/chat-messages/{id}/revisions` returns the edit history again. The response handler read the wrong argument and serialized the request context instead of the revisions.
+- A failed request in the chat no longer shows two error alerts (the core's and the chat's own). Requests whose errors the chat reports itself now opt out of the core alert.
+- Screen readers announce new messages from other members in the open channel. The live region was there but never received any text.
+- Chat reports in the flarum/flags dropdown are fetched again each time the list opens, so resolved reports disappear and new ones show up without reloading the page. The integration now extends flarum/flags by module path, so it also works when flarum/flags loads its components lazily.
+- The browser snapshot that paints the chat before the server answers no longer stores messages from private channels and direct conversations. It is kept in `localStorage` for up to 7 days, unencrypted, so their history and last message now always come from the server.
 
 ### Performance
 - The channel list no longer runs queries per channel. Visibility, the reader's membership, whether they left and the unread count of channels open to everyone are now loaded once per page, so a full sidebar costs the same number of queries as a short one. In the test suite, a page of 40 mixed channels went from 98 queries to 18.

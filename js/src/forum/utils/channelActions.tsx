@@ -3,6 +3,7 @@ import app from 'flarum/forum/app';
 import type Channel from '../../common/models/Channel';
 import type ChatState from '../state/ChatState';
 import { acceptInvitation, adoptChannelPayload, declineInvitation, invitationErrorText } from './invitations';
+import { ownAlert } from '../../common/utils/ownAlert';
 import { loadChannelFormModal } from './lazy';
 import { loadChannelInfoModal } from './lazy';
 
@@ -183,6 +184,7 @@ async function joinChannel(channel: Channel, state: ChatState, hidden: boolean):
       method: 'POST',
       url: `${app.forum.attribute('apiUrl')}/chat-channels/${id}/join`,
       body: { data: { attributes: { hidden } } },
+      ...ownAlert,
     });
 
     // O endpoint devolve o canal como o membro o vê agora, com as flags; colocá-lo no
@@ -267,6 +269,7 @@ async function leaveChannel(channel: Channel, state: ChatState): Promise<void> {
     await app.request({
       method: 'POST',
       url: `${app.forum.attribute('apiUrl')}/chat-channels/${id}/leave`,
+      ...ownAlert,
     });
 
     channel.pushAttributes({

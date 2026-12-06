@@ -2,6 +2,7 @@ import app from 'flarum/forum/app';
 import type User from 'flarum/common/models/User';
 
 import type Channel from '../../common/models/Channel';
+import { ownAlert } from '../../common/utils/ownAlert';
 import ChatDrawer from '../components/ChatDrawer';
 import chatState from '../state/chat';
 import { shouldUseChatDrawer } from './surface';
@@ -23,6 +24,7 @@ export async function startDirect(users: User[]): Promise<boolean> {
       method: 'POST',
       url: `${app.forum.attribute('apiUrl')}/chat-channels/direct`,
       body: { data: { attributes: { userIds: users.map((user) => Number(user.id())) } } },
+      ...ownAlert,
     });
 
     const channelId = Number(payload?.data?.id);
