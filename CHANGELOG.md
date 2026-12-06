@@ -53,6 +53,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - The forum's realtime client types every event payload it receives (`RealtimeEvents` maps each `ramonChat.*` event to its payload), and the Pusher channel and connection it reads from flarum/realtime have their own types instead of `any`. A handler bound to an event with the wrong payload type no longer compiles.
 - The E2E suites require `CHAT_E2E_BASE` and refuse to start without it, instead of defaulting to a live forum.
 - For extension developers: `ChannelResource` now only translates HTTP (input validation, policy abilities, response). The rules and events of each action moved to services you can call or decorate: `ChannelMembers` (join, leave, remove, invite and invitation answers), `ModeratorManager`, `ChannelLifecycle` (create, edit, status, delete), `ChannelSettings` (tag and audience flags), `ChannelRanks::assertWithinRate()`, `OwnershipTransfers::stateFor()` and `DirectChannels::labelFor()`. Routes, payloads and responses are unchanged. The rate-limit constants on `ChannelResource` remain as deprecated aliases of the new ones on the services.
+- For extension developers: the forum's `ChatState` delegates composer state (drafts, reply/edit targets, pending uploads) to `ChatState#composer` (`ComposerState`) and typing indicators to `ChatState#typingState` (`TypingState`). Every existing `ChatState` method keeps its signature, and `drafts` and `typing` are still readable.
 
 ## [0.4.1] - 2026-11-02
 
