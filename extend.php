@@ -196,6 +196,9 @@ return [
         // (cookie de sessão ou token).
         ->get('/chat/uploads/{id:\d+}/file', 'chat.uploads.file', Api\Controller\ServeUploadController::class)
         ->post('/chat/typing', 'chat.typing', Api\Controller\TypingController::class)
+        // Alias depreciado de POST /chat-channels/direct (rota de antes da 0.5.0),
+        // para clientes que ainda a chamam. Sai na 0.6.0.
+        ->post('/chat/direct', 'chat.direct.legacy', Api\Controller\LegacyStartDirectController::class)
         // Prova a ida e volta do websocket logo após a inscrição; ver RealtimePingController.
         ->post('/chat/realtime/ping', 'chat.realtime.ping', Api\Controller\RealtimePingController::class)
         // Eventos do calendário para o horário do canal (ver Schedule\CalendarEvents).

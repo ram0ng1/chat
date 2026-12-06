@@ -5,6 +5,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-06
+
+### Fixed
+- `POST /api/chat/direct` answers again. 0.5.0 moved starting a direct conversation to `POST /api/chat-channels/direct`, and clients that still called the old route (such as themes with their own "New message" dialog) got a `404`. The old route is back as an alias of the new endpoint: same body, permissions, validation, limits and response.
+
+### Deprecated
+- `POST /api/chat/direct`. Use `POST /api/chat-channels/direct`; the alias will be removed in 0.6.0.
+
+## [0.5.0] - 2026-12-06
+
 ### Fixed
 - The "clean up releases" workflow no longer deletes published releases or their git tags. It only prunes old release drafts, so every tagged version stays installable from Packagist.
 - Muting the chat notification sound now works. The preference is stored as a string, and the client only checked for `false`, so it never matched.
