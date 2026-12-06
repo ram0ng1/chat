@@ -2,10 +2,10 @@
 // Barra de filtros e busca sobre uma grade de cards. Paleta própria, que o resto
 // do chat não lê, em três camadas que nunca se confundem: página, card e controle.
 //
-// Local em vez de `--avocado-muted-label` e `--control-bg`: o primeiro dá 2.6:1 no
+// Local em vez de `--chat-muted-label` e `--control-bg`: o primeiro dá 2.6:1 no
 // branco (abaixo do AA para texto) e o segundo é o mesmo cinza dos cards.
 .ChatBrowse {
-  --browse-text:                 var(--avocado-text-dark);
+  --browse-text:                 var(--chat-text-dark);
   --browse-muted:                #5c5c66;
   --browse-faint:                #6e6e78;
   --browse-accent:               var(--primary-color);
@@ -358,13 +358,13 @@
     .chat-icon-circle(56px);
     margin-bottom: @chat-space-md;
     font-size: 22px;
-    color: var(--avocado-muted-icon);
+    color: var(--chat-muted-icon);
   }
 
   &-text {
     margin: 0 0 @chat-space-lg;
     font-size: @chat-font-message;
-    color: var(--avocado-muted-label);
+    color: var(--chat-muted-label);
   }
 }
 
@@ -685,14 +685,14 @@
   .ChatBrowse-header .Button--primary,
   .ChatBrowse > .ChatBrowse-empty .Button {
     transition:
-      background-color var(--avocado-t-fast),
-      border-color var(--avocado-t-fast),
-      box-shadow var(--avocado-t-medium),
-      color var(--avocado-t-fast);
+      background-color var(--chat-t-fast),
+      border-color var(--chat-t-fast),
+      box-shadow var(--chat-t-medium),
+      color var(--chat-t-fast);
   }
 
   .ChatBrowse-back i {
-    transition: transform var(--avocado-t-fast);
+    transition: transform var(--chat-t-fast);
   }
 
   .ChatBrowse-back:hover i {

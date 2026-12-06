@@ -33,10 +33,10 @@
 
 // Anel verde de presença, como os avatares online do Avocado.
 .chat-online-ring(@ring: 2px) {
-  box-shadow: 0 0 0 @ring var(--avocado-online);
+  box-shadow: 0 0 0 @ring var(--chat-online);
 }
 
-.chat-icon-circle(@size: 28px; @bg: var(--avocado-surface-1)) {
+.chat-icon-circle(@size: 28px; @bg: var(--chat-surface-1)) {
   width: @size;
   height: @size;
   border-radius: 50%;
@@ -64,31 +64,31 @@
   font-weight: 700;
   cursor: pointer;
   transition:
-    background var(--avocado-t-fast),
-    color var(--avocado-t-fast),
-    opacity var(--avocado-t-fast);
+    background var(--chat-t-fast),
+    color var(--chat-t-fast),
+    opacity var(--chat-t-fast);
 }
 
 // Ação que muda estado dentro de um diálogo ("Fechar canal", "Arquivar canal").
 // O `.Button` do core usa `--button-bg`, cinza claro que some contra os painéis
 // dos diálogos; superfície e borda explícitas fazem o controle parecer clicável.
 .chat-action-btn() {
-  border: 1px solid var(--avocado-border-subtle);
+  border: 1px solid var(--chat-border-subtle);
   background: var(--body-bg);
-  color: var(--avocado-text-dark);
+  color: var(--chat-text-dark);
   font-weight: 600;
 
   // O core pinta hover, focus, active e disabled pelas variáveis --button-bg-*,
   // que desfariam a superfície acima.
   &:hover:not(:disabled),
   &:focus-visible:not(:disabled) {
-    background-color: var(--avocado-surface-1);
-    border-color: var(--avocado-border-chip);
-    color: var(--avocado-text-dark);
+    background-color: var(--chat-surface-1);
+    border-color: var(--chat-border-chip);
+    color: var(--chat-text-dark);
   }
 
   &:active:not(:disabled) {
-    background-color: var(--avocado-surface-1);
+    background-color: var(--chat-surface-1);
   }
 }
 
@@ -124,12 +124,12 @@
 }
 
 .chat-surface(@radius: @chat-radius-md) {
-  border: 1px solid var(--avocado-border-subtle);
+  border: 1px solid var(--chat-border-subtle);
   border-radius: @radius;
   background: var(--control-bg);
   transition:
-    box-shadow var(--avocado-t-medium),
-    border-color var(--avocado-t-medium);
+    box-shadow var(--chat-t-medium),
+    border-color var(--chat-t-medium);
 }
 
 // Reserva o espaço da scrollbar onde houver suporte, para o texto não pular

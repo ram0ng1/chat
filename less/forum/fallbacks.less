@@ -1,57 +1,61 @@
-// Fallbacks dos tokens do Avocado
+// Tokens de tema do chat
 //
-// Em outro tema as custom properties do Avocado não existem e as regras que as
-// leem ficariam inválidas. Aqui elas são declaradas a partir de variáveis do core;
-// o `:root` do próprio Avocado carrega depois e vence pela cascata. Por isso os
-// componentes podem usar --avocado-* sem condição.
+// Os componentes leem só `--chat-*`. Cada token aqui segue o tema quando ele
+// define o equivalente (`--avocado-*` do Avocado, `--shadow-*`), e cai numa
+// variável do core quando não define. Assim o chat não redeclara as variáveis de
+// outro tema: antes este arquivo declarava `--avocado-*` e `--shadow-*` no
+// `:root`, e o resultado dependia da ordem em que o CSS das extensões carregava.
+//
+// Um tema que queira ajustar o chat pode definir `--avocado-*` (como o Avocado e o
+// Canela fazem) ou os próprios `--chat-*`, no `:root` ou no `[data-theme]` do html.
 
 :root {
   // Superfícies
-  --avocado-surface-1:         var(--control-bg);
-  --avocado-surface-2:         var(--control-bg);
+  --chat-surface-1:         var(--avocado-surface-1, var(--control-bg));
+  --chat-surface-2:         var(--avocado-surface-2, var(--control-bg));
 
   // Bordas. O core não tem token de borda; derivam da cor do texto com alpha
   // baixo, o que funciona no claro e no escuro.
-  --avocado-border-subtle:     rgba(0, 0, 0, 0.10);
-  --avocado-border-soft:       rgba(0, 0, 0, 0.07);
-  --avocado-border-chip:       rgba(0, 0, 0, 0.12);
+  --chat-border-subtle:     var(--avocado-border-subtle, rgba(0, 0, 0, 0.10));
+  --chat-border-soft:       var(--avocado-border-soft, rgba(0, 0, 0, 0.07));
+  --chat-border-chip:       var(--avocado-border-chip, rgba(0, 0, 0, 0.12));
 
   // Texto e ícones apagados
-  --avocado-muted-icon:        var(--muted-color);
-  --avocado-muted-placeholder: var(--muted-color);
-  --avocado-muted-label:       var(--muted-color);
-  --avocado-text-dark:         var(--text-color);
+  --chat-muted-icon:        var(--avocado-muted-icon, var(--muted-color));
+  --chat-muted-placeholder: var(--avocado-muted-placeholder, var(--muted-color));
+  --chat-muted-label:       var(--avocado-muted-label, var(--muted-color));
+  --chat-text-dark:         var(--avocado-text-dark, var(--text-color));
 
   // Presença
-  --avocado-online:            #22c55e;
-  --avocado-online-ring:       var(--body-bg);
+  --chat-online:            var(--avocado-online, #22c55e);
+  --chat-online-ring:       var(--avocado-online-ring, var(--body-bg));
 
   // Movimento
-  --avocado-t-fast:            0.15s ease;
-  --avocado-t-normal:          0.16s ease;
-  --avocado-t-medium:          0.2s ease;
+  --chat-t-fast:            var(--avocado-t-fast, 0.15s ease);
+  --chat-t-normal:          var(--avocado-t-normal, 0.16s ease);
+  --chat-t-medium:          var(--avocado-t-medium, 0.2s ease);
 
   // Escala de z-index
-  --avocado-z-sidebar:         10;
-  --avocado-z-topbar:          60;
-  --avocado-z-dropdown:        400;
-  --avocado-z-modal-backdrop:  500;
-  --avocado-z-tooltip:         9999;
+  --chat-z-sidebar:         var(--avocado-z-sidebar, 10);
+  --chat-z-topbar:          var(--avocado-z-topbar, 60);
+  --chat-z-dropdown:        var(--avocado-z-dropdown, 400);
+  --chat-z-modal-backdrop:  var(--avocado-z-modal-backdrop, 500);
+  --chat-z-tooltip:         var(--avocado-z-tooltip, 9999);
 
   // Elevação
-  --shadow-subtle:             0 1px 6px rgba(0, 0, 0, 0.06);
-  --shadow-medium:             0 8px 24px rgba(0, 0, 0, 0.12);
-  --shadow-lifted:             0 12px 32px rgba(0, 0, 0, 0.18);
+  --chat-shadow-subtle:     var(--shadow-subtle, 0 1px 6px rgba(0, 0, 0, 0.06));
+  --chat-shadow-medium:     var(--shadow-medium, 0 8px 24px rgba(0, 0, 0, 0.12));
+  --chat-shadow-lifted:     var(--shadow-lifted, 0 12px 32px rgba(0, 0, 0, 0.18));
 }
 
 // Modo escuro: os alphas acima somem em fundo escuro, então bordas e sombras
-// têm valores próprios.
+// têm valores próprios quando o tema não define os seus.
 [data-theme^="dark"] {
-  --avocado-border-subtle:     rgba(255, 255, 255, 0.08);
-  --avocado-border-soft:       rgba(255, 255, 255, 0.07);
-  --avocado-border-chip:       rgba(255, 255, 255, 0.10);
+  --chat-border-subtle:     var(--avocado-border-subtle, rgba(255, 255, 255, 0.08));
+  --chat-border-soft:       var(--avocado-border-soft, rgba(255, 255, 255, 0.07));
+  --chat-border-chip:       var(--avocado-border-chip, rgba(255, 255, 255, 0.10));
 
-  --shadow-subtle:             0 1px 6px rgba(0, 0, 0, 0.30);
-  --shadow-medium:             0 8px 24px rgba(0, 0, 0, 0.40);
-  --shadow-lifted:             0 12px 32px rgba(0, 0, 0, 0.50);
+  --chat-shadow-subtle:     var(--shadow-subtle, 0 1px 6px rgba(0, 0, 0, 0.30));
+  --chat-shadow-medium:     var(--shadow-medium, 0 8px 24px rgba(0, 0, 0, 0.40));
+  --chat-shadow-lifted:     var(--shadow-lifted, 0 12px 32px rgba(0, 0, 0, 0.50));
 }
