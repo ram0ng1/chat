@@ -207,12 +207,21 @@ class ChannelPolicy extends AbstractPolicy
     public function manageMembers(User $actor, Channel $channel): ?bool
     {
         if ($channel->isDirect()) {
-            if ($channel->creator_id !== $actor->id || $channel->membershipFor($actor) === null) {
-                return $this->ownership->moderates($actor, $channel) ? true : null;
+            // Só quem está na conversa mexe nela, nem admin de fora: chamar alguém
+            // entregaria um histórico privado. Dentro dela, o criador e a moderação
+            // do chat (para tirar quem incomoda num grupo).
+            if ($channel->membershipFor($actor) === null) {
+                return false;
             }
 
-            // Conversa a dois com mensagens é dos dois: chamar uma terceira pessoa
-            // entregaria o histórico. Só grupos e conversas vazias mudam.
+            if ((int) $channel->creator_id !== (int) $actor->id
+                && ! $actor->hasPermission('ramon-chat.moderate')) {
+                return false;
+            }
+
+            // Conversa a dois com mensagens é dos dois, para todo participante:
+            // chamar uma terceira pessoa entregaria o histórico. Só grupos e
+            // conversas vazias mudam.
             return $channel->messages_count === 0 || $channel->activeParticipantCount() > 2;
         }
 

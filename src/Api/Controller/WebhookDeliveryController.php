@@ -177,11 +177,17 @@ class WebhookDeliveryController implements RequestHandlerInterface
             $body = is_array($decoded) ? $decoded : [];
         }
 
-        $text = (string) (
-            Arr::get($body, 'text')
-            ?? Arr::get($body, 'data.attributes.text')
-            ?? ''
-        );
+        $raw = Arr::get($body, 'text') ?? Arr::get($body, 'data.attributes.text') ?? '';
+
+        // Só texto ou número. Um array viraria a mensagem literal "Array" (e um
+        // warning); objeto quebraria o cast.
+        if (! is_string($raw) && ! is_int($raw) && ! is_float($raw)) {
+            throw new ValidationException([
+                'text' => $this->translator->trans('ramon-chat.api.webhook_empty'),
+            ]);
+        }
+
+        $text = (string) $raw;
 
         // Sem `text`, o corpo vem nos "attachments" do Slack; a maioria das
         // integrações prontas depende disso.

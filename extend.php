@@ -18,7 +18,6 @@ use Flarum\Foundation\Paths;
 use Flarum\Http\UrlGenerator;
 use Flarum\User\User;
 use League\Flysystem\Visibility;
-use Ramon\Chat\Service\UnreadTracker;
 
 return [
     (new Extend\Frontend('forum'))
