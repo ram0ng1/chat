@@ -62,6 +62,8 @@ jobs:
           echo "Semgrep (genérico) exit code: $?"
           # Garante que o arquivo existe mesmo se o semgrep crashar antes de escrevê-lo.
           [ -f semgrep-generic.sarif ] || echo '{"version":"2.1.0","runs":[]}' > semgrep-generic.sarif
+          # O code scanning ignora a marca de `nosemgrep` no SARIF; ver o script.
+          python3 .github/scripts/sarif-drop-suppressed.py semgrep-generic.sarif
           ls -l semgrep-generic.sarif
           exit 0
 
@@ -105,6 +107,8 @@ jobs:
           echo "Semgrep (Flarum v2) exit code: $EXIT (block=$BLOCK)"
           # Garante que o arquivo existe mesmo se o semgrep crashar antes de escrevê-lo.
           [ -f semgrep-flarum.sarif ] || echo '{"version":"2.1.0","runs":[]}' > semgrep-flarum.sarif
+          # O code scanning ignora a marca de `nosemgrep` no SARIF; ver o script.
+          python3 .github/scripts/sarif-drop-suppressed.py semgrep-flarum.sarif
           ls -l semgrep-flarum.sarif
           # Em PR (BLOCK=1): propaga o exit do semgrep (≠0 = achado novo).
           # Em push/schedule: informativo, nunca reprova.
