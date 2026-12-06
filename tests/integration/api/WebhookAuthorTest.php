@@ -107,6 +107,36 @@ class WebhookAuthorTest extends TestCase
         $this->assertNull($message->user_id);
     }
 
+    /*
+     * A entrega passa pelo MessageDispatcher: contador e última mensagem do canal,
+     * não lida para os membros e registro da entrega, tudo junto.
+     */
+    public function test_a_delivery_counts_like_any_other_message(): void
+    {
+        $now = Carbon::now()->toDateTimeString();
+
+        $this->database()->table('chat_channel_user')->insert([
+            'channel_id' => 1, 'user_id' => self::MEMBER, 'joined_at' => $now, 'created_at' => $now, 'updated_at' => $now,
+        ]);
+
+        $this->assertSame(201, $this->deliver(self::KEY_BOT));
+
+        $message = Message::query()->where('webhook_id', 1)->firstOrFail();
+
+        $channel = $this->database()->table('chat_channels')->where('id', 1)->first();
+        $this->assertSame(1, (int) $channel->messages_count);
+        $this->assertSame($message->id, (int) $channel->last_message_id);
+
+        $this->assertSame(1, (int) $this->database()->table('chat_channel_user')
+            ->where('channel_id', 1)
+            ->where('user_id', self::MEMBER)
+            ->value('unread_count'));
+
+        $webhook = Webhook::query()->findOrFail(1);
+        $this->assertSame(1, (int) $webhook->deliveries_count);
+        $this->assertNotNull($webhook->last_delivered_at);
+    }
+
     public function test_only_an_admin_can_be_chosen(): void
     {
         $patch = fn (?int $userId) => $this->send(

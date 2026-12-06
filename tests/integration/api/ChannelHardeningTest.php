@@ -173,6 +173,27 @@ class ChannelHardeningTest extends TestCase
     }
 
     /*
+     * O aviso entra pelo MessageDispatcher como as mensagens comuns: avança o
+     * contador e a última mensagem do canal e conta como não lida para os membros.
+     */
+    public function test_an_announcement_counts_like_any_other_message(): void
+    {
+        $this->announce(self::D_OPEN);
+
+        $message = $this->database()->table('chat_messages')->where('channel_id', self::CH_LOUNGE)->first();
+        $this->assertNotNull($message);
+
+        $channel = $this->database()->table('chat_channels')->where('id', self::CH_LOUNGE)->first();
+        $this->assertSame(1, (int) $channel->messages_count);
+        $this->assertSame((int) $message->id, (int) $channel->last_message_id);
+
+        $this->assertSame(1, (int) $this->database()->table('chat_channel_user')
+            ->where('channel_id', self::CH_LOUNGE)
+            ->where('user_id', self::OWNER)
+            ->value('unread_count'));
+    }
+
+    /*
      * Arquivar publica, então segue as regras de publicar.
      */
     public function test_a_private_channel_is_not_archived_by_a_moderator(): void

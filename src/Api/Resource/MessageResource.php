@@ -255,15 +255,18 @@ class MessageResource extends AbstractDatabaseResource
                     $channel = $message->channel;
                     $this->dispatcher->assertMayRevise($channel, $actor, $content);
 
-                    $message->reviseContent($content, $actor);
-                    $message->save();
+                    // Texto, revisão e menções juntos; o evento só depois do commit.
+                    $message->getConnection()->transaction(function () use ($message, $actor, $content, $channel) {
+                        $message->reviseContent($content, $actor);
+                        $message->save();
 
-                    // Recalcula menções: tirar uma menção na edição tira também a
-                    // notificação que ela gerou.
-                    $this->mentions->sync(
-                        $message,
-                        $message->channel !== null && $actor->can('mentionChannelWide', $message->channel)
-                    );
+                        // Recalcula menções: tirar uma menção na edição tira também a
+                        // notificação que ela gerou.
+                        $this->mentions->sync(
+                            $message,
+                            $actor->can('mentionChannelWide', $channel)
+                        );
+                    });
 
                     $this->events->dispatch(new MessageWasEdited($message, $actor));
 
@@ -283,11 +286,15 @@ class MessageResource extends AbstractDatabaseResource
                         throw new ForbiddenException();
                     }
 
-                    $message->deleted_at = Carbon::now();
-                    $message->deleted_by_id = $actor->id;
-                    $message->save();
+                    // Tombstone e contadores juntos, senão a sidebar contaria uma
+                    // mensagem que já sumiu.
+                    $message->getConnection()->transaction(function () use ($message, $actor) {
+                        $message->deleted_at = Carbon::now();
+                        $message->deleted_by_id = $actor->id;
+                        $message->save();
 
-                    $this->refreshContainers($message);
+                        $this->refreshContainers($message);
+                    });
 
                     $this->events->dispatch(new MessageWasDeleted($message, $actor));
                 })
@@ -317,12 +324,16 @@ class MessageResource extends AbstractDatabaseResource
 
                     // Reações, menções, revisões, bookmarks, denúncias e uploads caem
                     // em cascata pela FK. Os arquivos já foram apagados no delete.
-                    $message->delete();
-
+                    //
                     // `chat_channels.last_message_id` e os contadores da thread não
-                    // têm FK; sem isto a sidebar apontaria para uma linha inexistente.
-                    $channel?->refreshMetadata()->save();
-                    $thread?->refreshMetadata()->save();
+                    // têm FK; sem o recálculo na mesma transação a sidebar apontaria
+                    // para uma linha inexistente.
+                    $message->getConnection()->transaction(function () use ($message, $channel, $thread) {
+                        $message->delete();
+
+                        $channel?->refreshMetadata()->save();
+                        $thread?->refreshMetadata()->save();
+                    });
 
                     // Anunciado para a linha sair do stream de todos. Os outros
                     // deletes viram tombstone e vão no evento de mensagem alterada;
@@ -347,11 +358,13 @@ class MessageResource extends AbstractDatabaseResource
                         throw new ForbiddenException();
                     }
 
-                    $message->deleted_at = null;
-                    $message->deleted_by_id = null;
-                    $message->save();
+                    $message->getConnection()->transaction(function () use ($message) {
+                        $message->deleted_at = null;
+                        $message->deleted_by_id = null;
+                        $message->save();
 
-                    $this->refreshContainers($message);
+                        $this->refreshContainers($message);
+                    });
 
                     $this->events->dispatch(new MessageWasRestored($message, $actor));
 

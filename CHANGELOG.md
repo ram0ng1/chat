@@ -19,6 +19,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Webhook delivery counts are incremented in the database, so simultaneous deliveries are no longer lost.
 - Deleting or anonymising a user's chat data (GDPR) now refreshes the message, member, reply and unread counts of the channels they were in, and removes threads left without messages.
 - `chat:prune` now also purges channels that were deleted longer ago than the retention window, and removes threads left without messages.
+- New-discussion announcements and incoming webhook messages go through the same `MessageDispatcher` path as members' messages (`MessageDispatcher::sendAs()`). They are saved in one transaction with the channel counters, and announcements now count as unread for the channel's members, like webhook messages already did. The webhook's delivery count is recorded in the same transaction.
+- Editing, deleting, purging and restoring a message write the message and the channel and thread counters in one transaction, and their realtime events fire only after the commit. A failure halfway no longer leaves a sidebar counting a message that is gone.
 
 ### Performance
 - The channel list no longer runs queries per channel. Visibility, the reader's membership, whether they left and the unread count of channels open to everyone are now loaded once per page, so a full sidebar costs the same number of queries as a short one. In the test suite, a page of 40 mixed channels went from 98 queries to 18.

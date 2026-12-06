@@ -15,11 +15,10 @@ use Flarum\Settings\SettingsRepositoryInterface;
 use Flarum\Tags\Tag;
 use Flarum\User\Guest;
 use Flarum\User\User;
-use Illuminate\Contracts\Events\Dispatcher as Events;
 use Ramon\Chat\Access\AudienceProbe;
 use Ramon\Chat\Channel;
-use Ramon\Chat\Event\MessageWasSent;
 use Ramon\Chat\Message;
+use Ramon\Chat\Service\MessageDispatcher;
 
 /**
  * Avisa no canal quando uma discussão é aberta na categoria vinculada.
@@ -35,7 +34,7 @@ use Ramon\Chat\Message;
 class AnnounceDiscussions
 {
     public function __construct(
-        protected Events $events,
+        protected MessageDispatcher $dispatcher,
         protected SettingsRepositoryInterface $settings
     ) {
     }
@@ -109,12 +108,9 @@ class AnnounceDiscussions
                     ]
                 );
 
-            $message->save();
-
-            $channel->refreshMetadata()->save();
-
-            // Mesmo evento das mensagens comuns: broadcast e não lidas iguais.
-            $this->events->dispatch(new MessageWasSent($message, $event->actor));
+            // Pelo dispatcher, como as mensagens comuns: contador, não lidas e o
+            // evento de broadcast depois do commit.
+            $this->dispatcher->sendAs($channel, $message, $event->actor);
         }
     }
 

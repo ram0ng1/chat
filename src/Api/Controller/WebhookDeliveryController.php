@@ -14,16 +14,14 @@ use Flarum\Locale\Translator;
 use Flarum\Post\Exception\FloodingException;
 use Flarum\Settings\SettingsRepositoryInterface;
 use Flarum\User\Guest;
-use Illuminate\Contracts\Events\Dispatcher as Events;
 use Illuminate\Support\Arr;
 use Laminas\Diactoros\Response\JsonResponse;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
-use Ramon\Chat\Event\MessageWasSent;
 use Ramon\Chat\Message;
 use Ramon\Chat\Service\ActionThrottle;
-use Ramon\Chat\Service\UnreadTracker;
+use Ramon\Chat\Service\MessageDispatcher;
 use Ramon\Chat\Webhook;
 use Tobyz\JsonApiServer\Exception\ForbiddenException;
 
@@ -40,10 +38,9 @@ class WebhookDeliveryController implements RequestHandlerInterface
     protected const MAX_PER_WEBHOOK_PER_MINUTE = 60;
 
     public function __construct(
-        protected Events $events,
+        protected MessageDispatcher $dispatcher,
         protected Translator $translator,
         protected SettingsRepositoryInterface $settings,
-        protected UnreadTracker $unread,
         protected ActionThrottle $throttle
     ) {
     }
@@ -109,18 +106,16 @@ class WebhookDeliveryController implements RequestHandlerInterface
             : Message::buildBot($channel, null, $text);
 
         $message->webhook_id = $webhook->id;
-        $message->save();
 
-        $channel->recordNewMessage($message);
-
-        $message->setRelation('channel', $channel);
-
-        // Conta como não lida, senão canal de integração nunca ganharia badge.
-        $this->unread->recordNewMessage($message);
-
-        $webhook->recordDelivery();
-
-        $this->events->dispatch(new MessageWasSent($message, $author));
+        // Mensagem, contadores, não lidas e o registro da entrega numa transação só.
+        $message = $this->dispatcher->sendAs(
+            $channel,
+            $message,
+            $author,
+            function () use ($webhook): void {
+                $webhook->recordDelivery();
+            }
+        );
 
         return new JsonResponse([
             'data' => [
