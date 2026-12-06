@@ -456,6 +456,15 @@ class ChannelAccessMatrixTest extends TestCase
     {
         // A busca full-text é outro caminho para as mesmas linhas, e a palavra
         // buscada aparece na mensagem de todo canal.
+        //
+        // No MySQL/MariaDB a busca usa o índice FULLTEXT, que não enxerga linhas
+        // ainda não confirmadas, e a fixture daqui vive dentro da transação. O
+        // escopo da busca nesses bancos é provado em MessageFulltextSearchTest,
+        // que grava as mensagens fora da transação.
+        if (in_array($this->database()->getDriverName(), ['mysql', 'mariadb'], true)) {
+            $this->markTestSkipped('FULLTEXT só vê linhas confirmadas; coberto por MessageFulltextSearchTest.');
+        }
+
         $this->assertSame(
             ['secret of channel '.self::CH_PUBLIC],
             $this->searchContents(self::PLAIN, 'secret'),
