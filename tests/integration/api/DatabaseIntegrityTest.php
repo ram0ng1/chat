@@ -206,6 +206,40 @@ class DatabaseIntegrityTest extends TestCase
         $this->assertFalse((bool) $kept->is_private);
     }
 
+    public function test_reactions_keep_only_the_unique_index_on_message_id(): void
+    {
+        $migration = $this->migration('2026_12_06_000001_drop_redundant_reaction_message_index.php');
+        $schema = $this->database()->getSchemaBuilder();
+
+        $this->assertFalse($this->hasPlainIndex('chat_message_reactions', ['message_id']));
+        $this->assertTrue($schema->hasIndex('chat_message_reactions', ['message_id', 'user_id', 'emoji'], 'unique'));
+        $this->assertHasForeign('chat_message_reactions', ['message_id'], 'chat_messages');
+
+        if ($this->rollsBackSchemaChanges()) {
+            $migration['down']($schema);
+            $this->assertTrue($this->hasPlainIndex('chat_message_reactions', ['message_id']));
+
+            $migration['up']($schema);
+            $this->assertFalse($this->hasPlainIndex('chat_message_reactions', ['message_id']));
+        }
+    }
+
+    /**
+     * `hasIndex` sem tipo também casaria o unique; `type` vem nulo no SQLite.
+     *
+     * @param list<string> $columns
+     */
+    private function hasPlainIndex(string $table, array $columns): bool
+    {
+        foreach ($this->database()->getSchemaBuilder()->getIndexes($table) as $index) {
+            if ($index['columns'] === $columns && ! $index['unique'] && ! $index['primary']) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /**
      * Cada teste roda dentro de uma transação que o flarum/testing desfaz no fim.
      * No MySQL e no MariaDB, DDL confirma essa transação sozinho e os dados do
