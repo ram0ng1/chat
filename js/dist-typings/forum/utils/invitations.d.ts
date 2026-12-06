@@ -3,8 +3,8 @@ import type Channel from '../../common/models/Channel';
  * Resposta a convites de canal, compartilhada pela notificação, pelo composer do
  * canal público convidado, pelo card de navegação e pelo menu do canal.
  *
- * Aceitar usa a rota de convite, não `join`: canal privado não é visível para quem
- * não entrou, então o endpoint de join nunca o encontraria.
+ * Aceitar usa o endpoint de convite, não `join`: em canal privado a autorização é o
+ * convite, e `join` exigiria a permissão de entrar no canal.
  */
 /**
  * Aceita e devolve o canal como o servidor o serializa agora, ou null se o

@@ -283,7 +283,7 @@ class ChannelInviteTest extends TestCase
         $this->invite(self::CH_PRIVATE, self::INVITER, self::INVITEE);
 
         $accept = $this->send(
-            $this->request('POST', '/api/chat/invites/'.self::CH_PRIVATE.'/accept', [
+            $this->request('POST', '/api/chat-channels/'.self::CH_PRIVATE.'/invites/accept', [
                 'authenticatedAs' => self::INVITEE,
             ])
         );
@@ -342,7 +342,7 @@ class ChannelInviteTest extends TestCase
         $this->invite(self::CH_PRIVATE, self::INVITER, self::INVITEE);
 
         $decline = $this->send(
-            $this->request('POST', '/api/chat/invites/'.self::CH_PRIVATE.'/decline', [
+            $this->request('POST', '/api/chat-channels/'.self::CH_PRIVATE.'/invites/decline', [
                 'authenticatedAs' => self::INVITEE,
             ])
         );
@@ -383,7 +383,7 @@ class ChannelInviteTest extends TestCase
     public function test_declining_without_an_invitation_is_not_found(): void
     {
         $decline = $this->send(
-            $this->request('POST', '/api/chat/invites/'.self::CH_PRIVATE.'/decline', [
+            $this->request('POST', '/api/chat-channels/'.self::CH_PRIVATE.'/invites/decline', [
                 'authenticatedAs' => self::BYSTANDER,
             ])
         );
@@ -391,7 +391,7 @@ class ChannelInviteTest extends TestCase
         $this->assertSame(404, $decline->getStatusCode());
 
         $accept = $this->send(
-            $this->request('POST', '/api/chat/invites/'.self::CH_PRIVATE.'/accept', [
+            $this->request('POST', '/api/chat-channels/'.self::CH_PRIVATE.'/invites/accept', [
                 'authenticatedAs' => self::BYSTANDER,
             ])
         );
@@ -424,7 +424,7 @@ class ChannelInviteTest extends TestCase
         );
 
         $accept = $this->send(
-            $this->request('POST', '/api/chat/invites/'.self::CH_PRIVATE.'/accept', [
+            $this->request('POST', '/api/chat-channels/'.self::CH_PRIVATE.'/invites/accept', [
                 'authenticatedAs' => self::INVITEE,
             ])
         );
@@ -459,12 +459,14 @@ class ChannelInviteTest extends TestCase
         $this->assertSame(1, $this->invites(self::CH_RESTRICTED, self::INVITEE)->count());
 
         $accept = $this->send(
-            $this->request('POST', '/api/chat/invites/'.self::CH_RESTRICTED.'/accept', [
+            $this->request('POST', '/api/chat-channels/'.self::CH_RESTRICTED.'/invites/accept', [
                 'authenticatedAs' => self::INVITEE,
             ])
         );
 
-        $this->assertSame(403, $accept->getStatusCode());
+        // 404, não 403: o canal de uma tag que o convidado não vê nem existe para
+        // ele, como em qualquer endpoint do resource.
+        $this->assertSame(404, $accept->getStatusCode());
         $this->assertFalse($this->isMember(self::CH_RESTRICTED, self::INVITEE));
         $this->assertSame(1, $this->invites(self::CH_RESTRICTED, self::INVITEE)->count(), 'a refused accept keeps the invite for later');
     }
@@ -484,7 +486,7 @@ class ChannelInviteTest extends TestCase
         $this->assertSame(0, $this->invites(self::CH_PRIVATE, self::INVITEE)->count());
 
         // O convite antigo não serve mais de porta de volta.
-        $accepted = $this->send($this->request('POST', '/api/chat/invites/'.self::CH_PRIVATE.'/accept', [
+        $accepted = $this->send($this->request('POST', '/api/chat-channels/'.self::CH_PRIVATE.'/invites/accept', [
             'authenticatedAs' => self::INVITEE,
         ])->withQueryParams(['id' => (string) self::CH_PRIVATE]));
 

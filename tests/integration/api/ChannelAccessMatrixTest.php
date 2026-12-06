@@ -790,7 +790,7 @@ class ChannelAccessMatrixTest extends TestCase
         $this->assertSame([], $this->systemKeysIn(self::CH_PUBLIC));
 
         $accept = $this->send(
-            $this->request('POST', '/api/chat/invites/'.self::CH_PUBLIC.'/accept', [
+            $this->request('POST', '/api/chat-channels/'.self::CH_PUBLIC.'/invites/accept', [
                 'authenticatedAs' => self::PLAIN,
             ])
         );

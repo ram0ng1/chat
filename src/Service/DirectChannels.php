@@ -7,59 +7,47 @@
  * file that was distributed with this source code.
  */
 
-namespace Ramon\Chat\Api\Controller;
+namespace Ramon\Chat\Service;
 
-use Flarum\Api\Client as ApiClient;
 use Flarum\Foundation\ValidationException;
-use Flarum\Http\RequestUtil;
 use Flarum\Locale\Translator;
 use Flarum\User\User;
 use Illuminate\Contracts\Events\Dispatcher as Events;
-use Illuminate\Support\Arr;
-use Laminas\Diactoros\Response\JsonResponse;
-use Psr\Http\Message\ResponseInterface;
-use Psr\Http\Message\ServerRequestInterface;
-use Psr\Http\Server\RequestHandlerInterface;
-use Psr\Log\LoggerInterface;
 use Ramon\Chat\Channel;
 use Ramon\Chat\ChannelUser;
 use Ramon\Chat\Event\ChannelWasCreated;
-use Ramon\Chat\Service\ActionThrottle;
-use Ramon\Chat\Service\MembershipManager;
-use Throwable;
 
 /**
  * Acha ou cria a conversa direta de um conjunto de participantes. Reabrir com
  * as mesmas pessoas cai na conversa existente, desde que ninguém tenha saído
  * (ver findExisting()).
  */
-class StartDirectController implements RequestHandlerInterface
+class DirectChannels
 {
-    protected const MAX_PARTICIPANTS = Channel::MAX_DIRECT_PARTICIPANTS;
+    public const MAX_PARTICIPANTS = Channel::MAX_DIRECT_PARTICIPANTS;
 
     /** Conversas novas que alguém que não é admin abre por hora. */
-    protected const NEW_PER_HOUR = 20;
+    public const NEW_PER_HOUR = 20;
 
     public function __construct(
         protected Events $events,
         protected Translator $translator,
         protected MembershipManager $memberships,
-        protected ApiClient $api,
-        protected LoggerInterface $logger,
         protected ActionThrottle $throttle
     ) {
     }
 
-    #[\Override]
-    public function handle(ServerRequestInterface $request): ResponseInterface
+    /**
+     * A conversa do ator com essas pessoas. `wasRecentlyCreated` no canal
+     * devolvido diz se ela acabou de ser criada.
+     *
+     * @param  int[]  $requested  ids dos outros participantes; o próprio ator e
+     *                            repetidos são descartados
+     *
+     * @throws ValidationException
+     */
+    public function open(User $actor, array $requested): Channel
     {
-        $actor = RequestUtil::getActor($request);
-        $actor->assertRegistered();
-        $actor->assertCan('startDirect');
-
-        $body = $request->getParsedBody();
-        $requested = (array) Arr::get($body, 'data.attributes.userIds', []);
-
         $userIds = array_values(array_unique(array_filter(
             array_map('intval', $requested),
             fn (int $id) => $id > 0 && $id !== (int) $actor->id
@@ -97,7 +85,8 @@ class StartDirectController implements RequestHandlerInterface
         // Busca e criação na mesma transação, com as linhas dos participantes
         // travadas em ordem de id: dois pedidos ao mesmo grupo ao mesmo tempo
         // não criam duas conversas, e a ordem fixa evita deadlock.
-        [$channel, $created] = Channel::query()->getConnection()->transaction(function () use ($actor, $users, $participantIds) {
+        /** @var Channel $channel */
+        $channel = Channel::query()->getConnection()->transaction(function () use ($actor, $users, $participantIds) {
             User::query()->whereIn('id', $participantIds)->orderBy('id')->lockForUpdate()->pluck('id');
 
             $existing = $this->findExisting($participantIds);
@@ -106,7 +95,7 @@ class StartDirectController implements RequestHandlerInterface
                 // Re-join é idempotente.
                 $this->memberships->join($existing, $actor);
 
-                return [$existing, false];
+                return $existing;
             }
 
             // Só conta conversa nova: reabrir não cria nada na lista de ninguém.
@@ -128,62 +117,15 @@ class StartDirectController implements RequestHandlerInterface
 
             $channel->refreshMetadata()->save();
 
-            return [$channel, true];
+            return $channel;
         });
 
-        if ($created) {
+        // Depois do commit, como os outros eventos de criação.
+        if ($channel->wasRecentlyCreated) {
             $this->events->dispatch(new ChannelWasCreated($channel, $actor));
         }
 
-        return new JsonResponse(
-            $this->serialize($request, $channel, $created),
-            $created ? 201 : 200
-        );
-    }
-
-    /**
-     * O canal como o ChannelResource serviria, poupando um GET ao cliente.
-     *
-     * `meta.created` diz ao cliente que a conversa é nova: sem mensagens nem
-     * fixados, ele marca ambos como carregados e vazios.
-     *
-     * `meta.serialized` é false se a leitura interna falhou. O canal já foi
-     * gravado, então não é erro: o stub basta para o cliente buscá-lo.
-     *
-     * @return array<string, mixed>
-     */
-    protected function serialize(ServerRequestInterface $request, Channel $channel, bool $created): array
-    {
-        try {
-            $document = json_decode(
-                (string) $this->api
-                    ->withoutErrorHandling()
-                    ->withParentRequest($request)
-                    ->get('/chat-channels/'.$channel->id)
-                    ->getBody(),
-                true
-            );
-
-            if (is_array($document) && isset($document['data']['id'])) {
-                $document['meta'] = ['created' => $created, 'serialized' => true];
-
-                return $document;
-            }
-        } catch (Throwable $e) {
-            $this->logger->warning('[ramon-chat] could not serialise a direct channel', [
-                'channel' => (int) $channel->id,
-                'class' => $e::class,
-                'message' => $e->getMessage(),
-            ]);
-        }
-
-        return [
-            'data' => [
-                'type' => 'chat-channels',
-                'id'   => (string) $channel->id,
-            ],
-            'meta' => ['created' => $created, 'serialized' => false],
-        ];
+        return $channel;
     }
 
     /**

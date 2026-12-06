@@ -22,11 +22,13 @@ use Flarum\Settings\SettingsRepositoryInterface;
 use Flarum\User\User;
 use Illuminate\Contracts\Events\Dispatcher as Events;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Arr;
 use Illuminate\Validation\Rule;
 use InvalidArgumentException;
 use Laminas\Diactoros\Response\EmptyResponse;
 use Ramon\Chat\Access\ScopeChannelVisibility;
+use Ramon\Chat\Api\Endpoint\ShowModel;
 use Ramon\Chat\Api\RequestAttributes;
 use Ramon\Chat\Access\VisibilityCache;
 use Ramon\Chat\Channel;
@@ -38,6 +40,7 @@ use Ramon\Chat\Event\ChannelWasCreated;
 use Ramon\Chat\Event\ChannelWasDeleted;
 use Ramon\Chat\Event\ChannelWasEdited;
 use Ramon\Chat\Event\InviteWasCancelled;
+use Ramon\Chat\Event\InviteWasDeclined;
 use Ramon\Chat\Event\UserJoinedChannel;
 use Ramon\Chat\Event\UserLeftChannel;
 use Ramon\Chat\Event\UsersWereInvited;
@@ -49,6 +52,7 @@ use Ramon\Chat\Service\ActionThrottle;
 use Ramon\Chat\Service\ChannelArchiver;
 use Ramon\Chat\Service\ChannelOwnership;
 use Ramon\Chat\Service\ChannelRanks;
+use Ramon\Chat\Service\DirectChannels;
 use Ramon\Chat\Service\InvitationManager;
 use Ramon\Chat\Service\MembershipManager;
 use Ramon\Chat\Service\OwnershipTransfers;
@@ -98,7 +102,8 @@ class ChannelResource extends AbstractDatabaseResource
         protected ChannelSchedule $schedule,
         protected CalendarEvents $calendar,
         protected VisibilityCache $visibility,
-        protected RequestAttributes $request
+        protected RequestAttributes $request,
+        protected DirectChannels $directChannels
     ) {
     }
 
@@ -132,6 +137,56 @@ class ChannelResource extends AbstractDatabaseResource
             fn (Channel $c) => [$c, $c->membershipFor($actor)],
             $channels
         ));
+    }
+
+    /**
+     * O que todo endpoint que mostra canal ao ator carrega e serializa: a
+     * associação e o convite dele e, nas conversas diretas, os outros
+     * participantes.
+     *
+     * @template T of Endpoint\Endpoint
+     *
+     * @param  T  $endpoint
+     * @return T
+     */
+    protected function withActorState(Endpoint\Endpoint $endpoint): Endpoint\Endpoint
+    {
+        return $endpoint
+            ->eagerLoad(['creator', 'lastMessage.user'])
+            // Vários campos e as policies leem a membership do ator; carregada
+            // uma vez por página, não por canal. `membershipFor()` confere que a
+            // linha é do ator antes de confiar nela.
+            ->eagerLoadWhere(
+                'actorMembership',
+                fn ($query, Context $context) => $query
+                    ->where('user_id', $context->getActor()->id)
+                    ->whereNull('left_at')
+            )
+            ->eagerLoadWhere(
+                'actorInvite',
+                fn ($query, Context $context) => $query
+                    ->where('user_id', $context->getActor()->id)
+            )
+            // Só conversas diretas: canal de categoria tira o rótulo do próprio
+            // nome, e carregar todos os membros seria a query que isto evita.
+            ->eagerLoadWhere(
+                'directParticipants',
+                fn ($query, Context $context) => $query
+                    ->whereIn(
+                        'chat_channel_user.channel_id',
+                        Channel::query()
+                            ->where('type', Channel::TYPE_DIRECT)
+                            ->select('chat_channels.id')
+                    )
+                    // O leitor nunca entra no próprio rótulo nem nos avatares
+                    // (`displayName()` e `Channel#others()` o descartam). Fora no
+                    // SQL para o usuário do ator não ir para `included` em toda
+                    // listagem, onde os três contadores de não lidas custam query.
+                    ->where('users.id', '!=', (int) $context->getActor()->id)
+            )
+            // Serializada além de carregada: já vem para o rótulo, e assim a
+            // sidebar desenha os avatares da conversa na primeira pintura.
+            ->defaultInclude(['directParticipants']);
     }
 
     #[\Override]
@@ -236,81 +291,14 @@ class ChannelResource extends AbstractDatabaseResource
     public function endpoints(): array
     {
         return [
-            Endpoint\Show::make()
-                // Ler o chat exige conta. Sem a trava, estes endpoints responderiam
-                // 200 com coleção vazia a qualquer um.
-                ->authenticated()
-                ->eagerLoad(['creator', 'lastMessage.user'])
-                ->eagerLoadWhere(
-                    'actorMembership',
-                    fn ($query, Context $context) => $query
-                        ->where('user_id', $context->getActor()->id)
-                        ->whereNull('left_at')
-                )
-                ->eagerLoadWhere(
-                    'actorInvite',
-                    fn ($query, Context $context) => $query
-                        ->where('user_id', $context->getActor()->id)
-                )
-                // Só conversas diretas: canal de categoria tira o rótulo do próprio
-                // nome, e carregar todos os membros seria a query que isto evita.
-                ->eagerLoadWhere(
-                    'directParticipants',
-                    fn ($query, Context $context) => $query
-                        ->whereIn(
-                            'chat_channel_user.channel_id',
-                            Channel::query()
-                                ->where('type', Channel::TYPE_DIRECT)
-                                ->select('chat_channels.id')
-                        )
-                        // O leitor nunca entra no próprio rótulo nem nos avatares
-                        // (`displayName()` e `Channel#others()` o descartam). Fora no
-                        // SQL para o usuário do ator não ir para `included` em toda
-                        // listagem, onde os três contadores de não lidas custam query.
-                        ->where('users.id', '!=', (int) $context->getActor()->id)
-                )
-                // Serializada além de carregada: já vem para o rótulo, e assim a
-                // sidebar desenha os avatares da conversa na primeira pintura.
-                ->defaultInclude(['directParticipants'])
+            // Ler o chat exige conta. Sem a trava, estes endpoints responderiam
+            // 200 com coleção vazia a qualquer um.
+            $this->withActorState(Endpoint\Show::make()->authenticated())
                 // Leitura da aba Membros. Grupos pelo mesmo motivo de withMembers().
                 ->eagerLoadWhenIncluded(['participants' => ['participants.groups']]),
 
-            Endpoint\Index::make()
-                ->authenticated()
+            $this->withActorState(Endpoint\Index::make()->authenticated())
                 ->defaultSort('-lastMessageAt')
-                ->eagerLoad(['creator', 'lastMessage.user'])
-                // Vários campos e as policies leem a membership do ator; carregada
-                // uma vez por página, não por canal. `membershipFor()` confere que a
-                // linha é do ator antes de confiar nela.
-                ->eagerLoadWhere(
-                    'actorMembership',
-                    fn ($query, Context $context) => $query
-                        ->where('user_id', $context->getActor()->id)
-                        ->whereNull('left_at')
-                )
-                ->eagerLoadWhere(
-                    'actorInvite',
-                    fn ($query, Context $context) => $query
-                        ->where('user_id', $context->getActor()->id)
-                )
-                // Só conversas diretas: canal de categoria tira o rótulo do próprio
-                // nome, e carregar todos os membros seria a query que isto evita.
-                ->eagerLoadWhere(
-                    'directParticipants',
-                    fn ($query, Context $context) => $query
-                        ->whereIn(
-                            'chat_channel_user.channel_id',
-                            Channel::query()
-                                ->where('type', Channel::TYPE_DIRECT)
-                                ->select('chat_channels.id')
-                        )
-                        // O leitor nunca entra no próprio rótulo nem nos avatares
-                        // (`displayName()` e `Channel#others()` o descartam). Fora no
-                        // SQL para o usuário do ator não ir para `included` em toda
-                        // listagem, onde os três contadores de não lidas custam query.
-                        ->where('users.id', '!=', (int) $context->getActor()->id)
-                )
-                ->defaultInclude(['directParticipants'])
                 // Depois do eager load: sem isto, cada canal da página custa as
                 // queries de visibilidade, associação, saída e não lidas.
                 ->beforeSerialization(fn (Context $context, array $results) => $this->preloadActorState($results['models'], $context))
@@ -323,6 +311,31 @@ class ChannelResource extends AbstractDatabaseResource
                 ->authenticated()
                 ->visible(fn (Context $context) => $context->getActor()->can('createChannel'))
                 ->defaultInclude(['creator']),
+
+            // Conversa direta não passa pelo Create: acha a existente com as
+            // mesmas pessoas ou cria uma (Service\DirectChannels). 201 e
+            // `meta.created` quando é nova, para o cliente não buscar mensagens
+            // que não existem.
+            $this->withActorState(ShowModel::make('startDirect'))
+                ->status(fn (Context $context, Channel $channel) => $channel->wasRecentlyCreated ? 201 : 200)
+                ->documentMeta(fn (Context $context, Channel $channel) => ['created' => $channel->wasRecentlyCreated])
+                ->route('POST', '/direct')
+                ->authenticated()
+                ->can('startDirect')
+                ->action(function (Context $context) {
+                    $userIds = $this->request->validate($context, [
+                        'userIds'   => 'required|array|max:'.DirectChannels::MAX_PARTICIPANTS,
+                        'userIds.*' => 'integer',
+                    ], [
+                        'userIds.required' => $this->translator->trans('ramon-chat.api.direct_needs_participant'),
+                        'userIds.max'      => $this->translator->trans('ramon-chat.api.direct_too_many', [
+                            'max' => DirectChannels::MAX_PARTICIPANTS,
+                        ]),
+                    ])['userIds'];
+
+                    /** @var array<int|string> $userIds */
+                    return $this->directChannels->open($context->getActor(), array_map('intval', $userIds));
+                }),
 
             Endpoint\Update::make()
                 ->authenticated()
@@ -504,9 +517,73 @@ class ChannelResource extends AbstractDatabaseResource
                 })
                 ->defaultInclude(['participants', 'invitedUsers']),
 
-            // Retira um convite ainda sem resposta. As respostas do convidado têm
-            // rotas próprias (AcceptInviteController, DeclineInviteController):
-            // canal privado ainda é invisível para ele.
+            // O convidado aceita e entra. Não é o `join`: num canal privado a
+            // autorização é o convite, somado a InvitationManager::mayEnter para o
+            // convite não furar a permissão da tag. O canal privado já é visível
+            // ao convidado (ScopeChannelVisibility::restrictPrivate), então o
+            // scope o acha; sem convite pendente, a resposta é 404.
+            $this->withActorState(ShowModel::make('acceptInvite'))
+                ->route('POST', '/{id}/invites/accept')
+                ->authenticated()
+                ->action(function (Context $context) {
+                    /** @var Channel $channel */
+                    $channel = $context->model;
+                    $actor = $context->getActor();
+
+                    if ($channel->pendingInviteFor($actor) === null) {
+                        throw new ModelNotFoundException();
+                    }
+
+                    if (! $this->invitations->mayEnter($actor, $channel)) {
+                        throw new ForbiddenException();
+                    }
+
+                    $invite = $this->invitations->accept($channel, $actor);
+
+                    // Outro aceite em paralelo já usou o convite: a entrada é dele,
+                    // e anunciar de novo gravaria a linha "entrou" duas vezes.
+                    if ($invite === null) {
+                        return $channel;
+                    }
+
+                    $this->memberships->join($channel, $actor);
+
+                    $this->events->dispatch(new UserJoinedChannel(
+                        $channel,
+                        $actor,
+                        $actor,
+                        acceptedInvite: true,
+                        invitedBy: $invite->inviter
+                    ));
+
+                    return $channel;
+                }),
+
+            // O convidado recusa: o convite some, e quem convidou e o dono do
+            // canal são avisados (Listener\NotifyInvitations).
+            Endpoint\Endpoint::make('declineInvite')
+                ->route('POST', '/{id}/invites/decline')
+                ->authenticated()
+                ->action(function (Context $context) {
+                    /** @var Channel $channel */
+                    $channel = $context->model;
+                    $actor = $context->getActor();
+
+                    if ($channel->pendingInviteFor($actor) === null) {
+                        throw new ModelNotFoundException();
+                    }
+
+                    $invite = $this->invitations->decline($channel, $actor);
+
+                    // Null se uma resposta em paralelo já consumiu o convite: o
+                    // aviso dela já saiu.
+                    if ($invite !== null) {
+                        $this->events->dispatch(new InviteWasDeclined($channel, $actor, $invite->inviter));
+                    }
+                })
+                ->response(fn () => new EmptyResponse(204)),
+
+            // Retira um convite ainda sem resposta.
             Endpoint\Endpoint::make('cancelInvite')
                 ->route('POST', '/{id}/invites/cancel')
                 ->authenticated()
@@ -913,8 +990,8 @@ class ChannelResource extends AbstractDatabaseResource
     public function fields(): array
     {
         return [
-            // Aqui só se cria `category`. Conversa direta é com o
-            // StartDirectController, que valida os participantes e reaproveita a
+            // Aqui só se cria `category`. Conversa direta é com o endpoint
+            // `startDirect`, que valida os participantes e reaproveita a
             // conversa existente.
             Schema\Str::make('type')
                 ->writableOnCreate()
