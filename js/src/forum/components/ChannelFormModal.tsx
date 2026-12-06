@@ -3,7 +3,6 @@ import FormModal from 'flarum/common/components/FormModal';
 import type { IFormModalAttrs } from 'flarum/common/components/FormModal';
 import Alert from 'flarum/common/components/Alert';
 import Button from 'flarum/common/components/Button';
-import LoadingIndicator from 'flarum/common/components/LoadingIndicator';
 import Switch from 'flarum/common/components/Switch';
 import Stream from 'flarum/common/utils/Stream';
 import classList from 'flarum/common/utils/classList';
@@ -18,19 +17,10 @@ import EmojiPicker from './EmojiPicker';
 import ScheduleFields, { ScheduleDraft } from './ScheduleFields';
 import { resolveEmoji } from '../utils/emoji';
 import { humanDuration } from '../utils/duration';
-import { forumMaxMessageLength } from '../utils/messageLimit';
-
-/**
- * Opções de tamanho de mensagem e os limites que a API aplica a um valor próprio.
- * Sincronizado à mão com `maxMessageLength` do ChannelResource; o servidor limita
- * de qualquer forma.
- */
-const LENGTH_STEPS = [500, 1000, 2000, 3000, 4000, 8000, 16000];
-const MIN_LENGTH = 100;
-const MAX_LENGTH = 50000;
-
-/** Marcador da opção "personalizado"; nunca é gravado. */
-const CUSTOM_LENGTH = 'custom';
+import { clampMessageLength, isPresetLength } from '../utils/messageLength';
+import { changeChannelState, deleteChannel, lifecycleButtons, type LifecycleAction } from '../utils/channelLifecycle';
+import ChannelImageField, { ChannelImageDraft } from './ChannelImageField';
+import MessageLengthField from './MessageLengthField';
 
 export interface ChannelFormModalAttrs extends IFormModalAttrs {
   /** Sem canal, cria; com canal, edita. */
@@ -49,25 +39,15 @@ export default class ChannelFormModal extends FormModal<ChannelFormModalAttrs> {
   private name!: Stream<string>;
   private description!: Stream<string>;
   private emoji!: Stream<string>;
-  private uploadingImage = false;
+
+  /** Imagem do canal: pendente na criação, salva na edição. */
+  private image!: ChannelImageDraft;
 
   /**
    * Ação imediata em andamento, ou null. `loading` (do core) desabilita o form
    * inteiro; isto decide qual botão mostra o spinner.
    */
-  private pending: 'status' | 'archive' | 'unarchive' | 'delete' | null = null;
-
-  /**
-   * Imagem escolhida ao criar, guardada até o canal existir: a rota de upload
-   * precisa do id do canal.
-   */
-  private pendingImage: File | null = null;
-
-  /**
-   * URL de `URL.createObjectURL` da prévia de {@link pendingImage}. Precisa ser
-   * revogada, senão o blob vive até o documento fechar.
-   */
-  private pendingImageUrl: string | null = null;
+  private pending: LifecycleAction | null = null;
 
   /**
    * Qual dos dois campos de ícone está em uso. O canal tem um só (`channelIcon`
@@ -99,6 +79,7 @@ export default class ChannelFormModal extends FormModal<ChannelFormModalAttrs> {
     this.name = Stream(channel?.name() ?? '');
     this.description = Stream(channel?.description() ?? '');
     this.emoji = Stream(channel?.emoji() ?? '');
+    this.image = new ChannelImageDraft(channel);
 
     // Começa no que o canal já usa; se há imagem salva, é ela que aparece.
     this.useImage = Stream(Boolean(channel?.imageUrl()));
@@ -114,7 +95,7 @@ export default class ChannelFormModal extends FormModal<ChannelFormModalAttrs> {
 
     // Valor fora da lista abre no campo próprio, sem arredondar para uma opção.
     const saved = channel?.maxMessageLength() ?? 0;
-    this.customLength = Stream(saved > 0 && !LENGTH_STEPS.includes(saved));
+    this.customLength = Stream(saved > 0 && !isPresetLength(saved));
 
     this.threading = Stream(channel ? Boolean(channel.threadingEnabled()) : Boolean(app.forum.attribute('ramon-chat.threadingDefault')));
     this.autoJoin = Stream(channel ? Boolean(channel.autoJoin()) : false);
@@ -133,7 +114,7 @@ export default class ChannelFormModal extends FormModal<ChannelFormModalAttrs> {
    */
   onremove(vnode: Mithril.VnodeDOM<ChannelFormModalAttrs, this>): void {
     super.onremove(vnode);
-    this.discardPendingImage();
+    this.image.discard();
   }
 
   protected isEditing(): boolean {
@@ -172,7 +153,7 @@ export default class ChannelFormModal extends FormModal<ChannelFormModalAttrs> {
   /** Ícone, título e uma linha de orientação. O ícone reflete a escolha atual. */
   protected header(): Mithril.Children {
     // Segue o switch, não o valor salvo: mostra o que o save vai produzir.
-    const image = this.useImage() ? this.iconImageUrl() : null;
+    const image = this.useImage() ? this.image.url() : null;
     const emoji = this.useImage() ? null : resolveEmoji(this.emoji());
     const name = this.name().trim();
 
@@ -264,7 +245,7 @@ export default class ChannelFormModal extends FormModal<ChannelFormModalAttrs> {
               {},
               true
             )}
-            disabled={this.loading || this.uploadingImage}
+            disabled={this.loading || this.image.uploading}
             onclick={() => this.chooseIconKind(!picture)}
           >
             {this.iconKindSide(false, 'far fa-face-smile')}
@@ -276,7 +257,7 @@ export default class ChannelFormModal extends FormModal<ChannelFormModalAttrs> {
             ao alternar. */}
         <div className="ChannelFormModal-iconField-body">
           {picture ? (
-            this.image()
+            <ChannelImageField draft={this.image} />
           ) : (
             <>
               <EmojiPicker value={this.emoji()} onchange={(value: string | null) => this.emoji(value ?? '')} disabled={this.loading} />
@@ -311,7 +292,7 @@ export default class ChannelFormModal extends FormModal<ChannelFormModalAttrs> {
   protected chooseIconKind(picture: boolean): void {
     this.useImage(picture);
 
-    if (!picture) this.discardPendingImage();
+    if (!picture) this.image.discard();
   }
 
   /** Quem vê, quem escreve e o que o canal herda. */
@@ -326,7 +307,7 @@ export default class ChannelFormModal extends FormModal<ChannelFormModalAttrs> {
 
     return this.section('ramon-chat.forum.new_channel.section_behaviour', [
       this.slowModeOptions(),
-      this.messageLengthOptions(),
+      <MessageLengthField value={this.maxMessageLength} custom={this.customLength} disabled={this.loading} />,
 
       <div className="Form-group ChannelFormModal-toggles">
         {this.toggle(this.threading, 'ramon-chat.forum.info.threading', app.translator.trans('ramon-chat.forum.new_channel.threading_help'))}
@@ -431,178 +412,6 @@ export default class ChannelFormModal extends FormModal<ChannelFormModalAttrs> {
     );
   }
 
-  /**
-   * Imagem do canal no lugar do emoji. Na edição o upload é imediato; na criação
-   * o arquivo fica em {@link pendingImage} até o canal existir
-   * ({@link attachPendingImage}). O label vem de {@link iconField}.
-   */
-  protected image(): Mithril.Children {
-    const url = this.iconImageUrl();
-
-    return (
-      <div className="ChatChannelForm-image">
-        <div className="ChatChannelForm-imageRow">
-          <div className="ChatChannelForm-imagePreview">{url ? <img src={url} alt="" /> : <i className="fas fa-hashtag" aria-hidden="true" />}</div>
-
-          {this.uploadingImage ? (
-            <LoadingIndicator display="inline" size="small" />
-          ) : (
-            <>
-              <label className="Button">
-                {app.translator.trans('ramon-chat.forum.new_channel.image_upload')}
-                <input type="file" accept="image/*" style={{ display: 'none' }} onchange={(e: Event) => this.chooseImage(e)} />
-              </label>
-
-              {url ? (
-                <Button className="Button" onclick={() => this.removeImage()}>
-                  {app.translator.trans('ramon-chat.forum.new_channel.image_remove')}
-                </Button>
-              ) : null}
-            </>
-          )}
-        </div>
-
-        <div className="helpText">{app.translator.trans('ramon-chat.forum.new_channel.image_help')}</div>
-      </div>
-    );
-  }
-
-  /** Imagem do canal: pendente na criação, salva na edição. */
-  protected iconImageUrl(): string | null {
-    return this.attrs.channel ? this.attrs.channel.imageUrl() : this.pendingImageUrl;
-  }
-
-  /**
-   * Envia o arquivo direto se o canal existe; senão guarda em {@link pendingImage}.
-   */
-  protected chooseImage(e: Event): void {
-    if (this.isEditing()) {
-      void this.uploadImage(e);
-      return;
-    }
-
-    const input = e.target as HTMLInputElement;
-    const file = input.files?.[0];
-
-    // Zera para escolher o mesmo arquivo de novo ainda disparar change.
-    input.value = '';
-
-    if (!file) return;
-
-    this.discardPendingImage();
-    this.pendingImage = file;
-    this.pendingImageUrl = URL.createObjectURL(file);
-    m.redraw();
-  }
-
-  /** Remove a imagem: DELETE se salva, descarte local se pendente. */
-  protected removeImage(): void {
-    if (this.isEditing()) {
-      void this.clearImage();
-      return;
-    }
-
-    this.discardPendingImage();
-    m.redraw();
-  }
-
-  private discardPendingImage(): void {
-    if (this.pendingImageUrl) URL.revokeObjectURL(this.pendingImageUrl);
-
-    this.pendingImage = null;
-    this.pendingImageUrl = null;
-  }
-
-  /**
-   * Envia a imagem pendente ao canal recém-criado. Uma falha aqui não desfaz o
-   * canal; o usuário é avisado e pode enviar pelas configurações.
-   */
-  private async attachPendingImage(channel: Channel): Promise<void> {
-    const file = this.pendingImage;
-
-    if (!file) return;
-
-    const body = new FormData();
-    body.append('image', file);
-
-    try {
-      const response = await app.request<any>({
-        method: 'POST',
-        url: `${app.forum.attribute('apiUrl')}/chat/channels/${channel.id()}/image`,
-        serialize: (raw: any) => raw,
-        body,
-        ...ownAlert,
-      });
-
-      channel.pushAttributes({ imageUrl: response?.data?.imageUrl ?? null });
-    } catch (err: any) {
-      app.alerts.show(
-        { type: 'error' },
-        err?.response?.errors?.[0]?.detail ?? app.translator.trans('ramon-chat.forum.new_channel.image_failed_after_create')
-      );
-    } finally {
-      this.discardPendingImage();
-    }
-  }
-
-  protected async uploadImage(e: Event): Promise<void> {
-    const input = e.target as HTMLInputElement;
-    const file = input.files?.[0];
-    const channel = this.attrs.channel;
-
-    if (!file || !channel) return;
-
-    this.uploadingImage = true;
-    m.redraw();
-
-    const body = new FormData();
-    body.append('image', file);
-
-    try {
-      const response = await app.request<any>({
-        method: 'POST',
-        url: `${app.forum.attribute('apiUrl')}/chat/channels/${channel.id()}/image`,
-        // O serializer padrão transformaria o FormData em "[object FormData]".
-        serialize: (raw: any) => raw,
-        body,
-        ...ownAlert,
-      });
-
-      channel.pushAttributes({ imageUrl: response?.data?.imageUrl ?? null });
-    } catch (err: any) {
-      app.alerts.show({ type: 'error' }, err?.response?.errors?.[0]?.detail ?? app.translator.trans('ramon-chat.forum.new_channel.image_failed'));
-    } finally {
-      this.uploadingImage = false;
-      // Zera para escolher o mesmo arquivo de novo ainda disparar change.
-      input.value = '';
-      m.redraw();
-    }
-  }
-
-  protected async clearImage(): Promise<void> {
-    const channel = this.attrs.channel;
-
-    if (!channel) return;
-
-    this.uploadingImage = true;
-    m.redraw();
-
-    try {
-      await app.request({
-        method: 'DELETE',
-        url: `${app.forum.attribute('apiUrl')}/chat/channels/${channel.id()}/image`,
-        ...ownAlert,
-      });
-
-      channel.pushAttributes({ imageUrl: null });
-    } catch {
-      app.alerts.show({ type: 'error' }, app.translator.trans('ramon-chat.forum.new_channel.image_failed'));
-    } finally {
-      this.uploadingImage = false;
-      m.redraw();
-    }
-  }
-
   protected visibility(): Mithril.Children {
     return (
       <div className="Form-group">
@@ -665,168 +474,63 @@ export default class ChannelFormModal extends FormModal<ChannelFormModalAttrs> {
   }
 
   /**
-   * Fechar e arquivar, só em canal existente. Agem na hora, não no envio: são
-   * mudanças de estado, não configurações.
+   * Fechar, arquivar e excluir, só em canal existente. Agem na hora, não no envio:
+   * são mudanças de estado, não configurações.
    */
   protected lifecycle(): Mithril.Children {
     const channel = this.attrs.channel;
 
     if (!channel) return null;
 
-    const closed = channel.status() === 'closed';
+    const { actions, remove } = lifecycleButtons(channel, {
+      pending: this.pending,
+      disabled: this.loading,
+      onAction: (action) => void this.runLifecycle(action),
+      deleteClassName: 'ChannelFormModal-deleteButton',
+    });
 
-    // Pelo status, não `archivedAt` (ver ChannelInfoModal::moderation()).
-    const archived = channel.isArchived();
-    const items: Mithril.Children[] = [];
-
-    if (channel.canClose() && !archived) {
-      items.push(
-        <Button
-          className="Button"
-          icon={closed ? 'fas fa-lock-open' : 'fas fa-lock'}
-          loading={this.pending === 'status'}
-          disabled={this.loading}
-          onclick={() => this.setStatus(closed ? 'open' : 'closed')}
-        >
-          {app.translator.trans(closed ? 'ramon-chat.forum.info.reopen_channel' : 'ramon-chat.forum.info.close_channel')}
-        </Button>
-      );
-    }
-
-    if (channel.canArchive() && !archived) {
-      items.push(
-        <Button
-          className="Button"
-          icon="fas fa-box-archive"
-          loading={this.pending === 'archive'}
-          disabled={this.loading}
-          onclick={() => this.archive()}
-        >
-          {app.translator.trans('ramon-chat.forum.info.archive_channel')}
-        </Button>
-      );
-    }
-
-    if (archived && channel.canUnarchive()) {
-      items.push(
-        <Button
-          className="Button"
-          icon="fas fa-box-open"
-          loading={this.pending === 'unarchive'}
-          disabled={this.loading}
-          onclick={() => this.unarchive()}
-        >
-          {app.translator.trans('ramon-chat.forum.info.unarchive_channel')}
-        </Button>
-      );
-    }
-
-    // Excluir também aparece aqui, além do painel de informações.
-    const canDelete = channel.canDelete();
-
-    if (items.length === 0 && !canDelete) return null;
+    if (actions.length === 0 && !remove) return null;
 
     return (
       <div className="ChannelFormModal-lifecycle ChannelFormModal-section ChannelFormModal-section--wide">
         <label className="ChannelFormModal-sectionTitle">{app.translator.trans('ramon-chat.forum.edit_channel.lifecycle')}</label>
 
-        {items.length > 0 ? <div className="ChannelFormModal-lifecycleActions">{items}</div> : null}
+        {actions.length > 0 ? <div className="ChannelFormModal-lifecycleActions">{actions}</div> : null}
 
         <div className="helpText">{app.translator.trans('ramon-chat.forum.edit_channel.lifecycle_help')}</div>
 
-        {canDelete ? (
-          <div className="ChannelFormModal-lifecycleDanger">
-            <Button
-              className="Button ChannelFormModal-deleteButton"
-              icon="fas fa-trash"
-              loading={this.pending === 'delete'}
-              disabled={this.loading}
-              onclick={() => this.destroy()}
-            >
-              {app.translator.trans('ramon-chat.forum.info.delete_channel')}
-            </Button>
-          </div>
-        ) : null}
+        {remove ? <div className="ChannelFormModal-lifecycleDanger">{remove}</div> : null}
       </div>
     );
   }
 
   /**
-   * Exclui o canal e fecha o diálogo. Não usa `act()`, que passa o canal salvo ao
-   * `onSaved`; aqui o registro já não existe.
+   * Executa uma mudança de estado imediata e fecha o diálogo. `pending` diz qual
+   * botão mostra o spinner; `loading` bloqueia o resto do form.
    */
-  protected async destroy(): Promise<void> {
+  protected async runLifecycle(action: LifecycleAction): Promise<void> {
     const channel = this.attrs.channel;
 
     if (!channel) return;
 
-    if (!confirm(app.translator.trans('ramon-chat.forum.info.delete_confirm', {}, true))) return;
+    if (action === 'delete' && !confirm(app.translator.trans('ramon-chat.forum.info.delete_confirm', {}, true))) return;
+    if (action === 'archive' && !confirm(app.translator.trans('ramon-chat.forum.edit_channel.archive_confirm', {}, true))) return;
 
-    this.pending = 'delete';
-    this.loading = true;
-    m.redraw();
-
-    try {
-      await channel.delete({}, ownAlert);
-
-      chatState.channels = chatState.channels.filter((c) => c.id() !== channel.id());
-
-      // O canal ativo não pode ficar apontando para um registro excluído.
-      if (chatState.activeChannelId === Number(channel.id())) {
-        chatState.setActiveChannel(null);
-      }
-
-      this.hide();
-
-      afterModalClosed(() => this.attrs.onSaved?.(channel));
-    } catch (e: any) {
-      app.alerts.show({ type: 'error' }, e?.response?.errors?.[0]?.detail ?? app.translator.trans('ramon-chat.forum.edit_channel.failed'));
-    } finally {
-      this.pending = null;
-      this.loading = false;
-      m.redraw();
-    }
-  }
-
-  protected async setStatus(status: 'open' | 'closed'): Promise<void> {
-    await this.act('status', `/chat-channels/${this.attrs.channel!.id()}/status`, {
-      status,
-    });
-  }
-
-  protected async archive(): Promise<void> {
-    if (!confirm(app.translator.trans('ramon-chat.forum.edit_channel.archive_confirm', {}, true))) return;
-
-    await this.act('archive', `/chat-channels/${this.attrs.channel!.id()}/archive`, {});
-  }
-
-  protected async unarchive(): Promise<void> {
-    await this.act('unarchive', `/chat-channels/${this.attrs.channel!.id()}/unarchive`, {});
-  }
-
-  /**
-   * Executa uma mudança de estado imediata. `action` diz qual botão mostra o
-   * spinner; `loading` bloqueia o resto do form.
-   */
-  protected async act(action: 'status' | 'archive' | 'unarchive', path: string, attributes: Record<string, unknown>): Promise<void> {
     this.pending = action;
     this.loading = true;
     m.redraw();
 
     try {
-      const payload = await app.request<any>({
-        method: 'POST',
-        url: `${app.forum.attribute('apiUrl')}${path}`,
-        body: { data: { attributes } },
-        ...ownAlert,
-      });
-
-      if (payload?.data) app.store.pushPayload(payload);
+      if (action === 'delete') {
+        await deleteChannel(channel);
+      } else {
+        await changeChannelState(channel, action);
+      }
 
       this.hide();
 
       // Como no save: quem chamou não pode competir com a animação de fechar.
-      afterModalClosed(() => this.attrs.onSaved?.(this.attrs.channel!));
+      afterModalClosed(() => this.attrs.onSaved?.(channel));
     } catch (e: any) {
       app.alerts.show({ type: 'error' }, e?.response?.errors?.[0]?.detail ?? app.translator.trans('ramon-chat.forum.edit_channel.failed'));
     } finally {
@@ -924,108 +628,6 @@ export default class ChannelFormModal extends FormModal<ChannelFormModalAttrs> {
   }
 
   /**
-   * Tamanho máximo da mensagem: opções prontas mais "personalizado". A primeira
-   * opção segue a configuração do fórum.
-   */
-  protected messageLengthOptions(): Mithril.Children {
-    const forumDefault = forumMaxMessageLength();
-    const value = this.maxMessageLength();
-    const custom = this.customLength();
-
-    return (
-      <div className="Form-group">
-        <label>{app.translator.trans('ramon-chat.forum.new_channel.message_length')}</label>
-
-        <select
-          className="FormControl"
-          value={custom ? CUSTOM_LENGTH : value}
-          onchange={withAttr('value', (picked: string) => this.chooseMessageLength(picked))}
-          disabled={this.loading}
-        >
-          <option value="">{app.translator.trans('ramon-chat.forum.new_channel.message_length_inherit', { count: forumDefault }, true)}</option>
-
-          {LENGTH_STEPS.map((chars) => (
-            <option key={chars} value={String(chars)}>
-              {app.translator.trans('ramon-chat.forum.new_channel.message_length_chars', { count: chars }, true)}
-            </option>
-          ))}
-
-          <option value={CUSTOM_LENGTH}>{app.translator.trans('ramon-chat.forum.new_channel.message_length_custom', {}, true)}</option>
-        </select>
-
-        {custom ? (
-          <input
-            className="FormControl ChannelFormModal-customLength"
-            type="number"
-            min={MIN_LENGTH}
-            max={MAX_LENGTH}
-            step={100}
-            // Sem `bidi` nem limite por tecla ("5" viraria "100" antes do "00"); o
-            // limite é aplicado no envio, como no servidor.
-            value={value}
-            placeholder={String(forumDefault)}
-            disabled={this.loading}
-            oninput={withAttr('value', this.maxMessageLength)}
-            oncreate={(vnode: Mithril.VnodeDOM) => (vnode.dom as HTMLInputElement).focus()}
-          />
-        ) : null}
-
-        <p className="helpText">{this.messageLengthHelp(forumDefault)}</p>
-      </div>
-    );
-  }
-
-  /** Frase sob o campo, sobre a opção selecionada. */
-  protected messageLengthHelp(forumDefault: number): Mithril.Children {
-    const raw = this.maxMessageLength().trim();
-
-    if (raw === '') {
-      return app.translator.trans(
-        this.customLength() ? 'ramon-chat.forum.new_channel.message_length_help_empty' : 'ramon-chat.forum.new_channel.message_length_help_inherit',
-        { count: forumDefault }
-      );
-    }
-
-    const chars = Number(raw);
-
-    // Mostra o valor que será gravado após o limite, não o digitado.
-    if (chars < MIN_LENGTH || chars > MAX_LENGTH) {
-      return app.translator.trans('ramon-chat.forum.new_channel.message_length_help_clamped', { count: this.clampedMessageLength() ?? forumDefault });
-    }
-
-    return app.translator.trans('ramon-chat.forum.new_channel.message_length_help_own', { count: chars });
-  }
-
-  /** Alterna entre opção pronta, padrão do fórum e campo próprio. */
-  protected chooseMessageLength(picked: string): void {
-    if (picked === CUSTOM_LENGTH) {
-      this.customLength(true);
-
-      // Começa com a opção que estava visível, em vez de vazio.
-      if (this.maxMessageLength() === '') {
-        this.maxMessageLength(String(forumMaxMessageLength()));
-      }
-
-      return;
-    }
-
-    this.customLength(false);
-    this.maxMessageLength(picked);
-  }
-
-  /**
-   * Valor próprio como será gravado: limitado ao intervalo da API, ou null se
-   * vazio ou inválido.
-   */
-  protected clampedMessageLength(): number | null {
-    const chars = Number(this.maxMessageLength().trim());
-
-    if (!Number.isFinite(chars) || chars <= 0) return null;
-
-    return Math.max(MIN_LENGTH, Math.min(MAX_LENGTH, Math.round(chars)));
-  }
-
-  /**
    * Ninguém aguarda este método; toda falha é tratada aqui para não virar
    * unhandled rejection.
    */
@@ -1047,7 +649,7 @@ export default class ChannelFormModal extends FormModal<ChannelFormModalAttrs> {
       threadingEnabled: this.threading(),
       slowModeSeconds: Number(this.slowMode()) || 0,
       schedule: this.schedule.toPayload(),
-      maxMessageLength: this.clampedMessageLength(),
+      maxMessageLength: clampMessageLength(this.maxMessageLength()),
       allowChannelWideMentions: this.allowChannelWide(),
       autoJoin: this.autoJoin(),
       autoJoinOnReply: this.autoJoinOnReply(),
@@ -1068,14 +670,14 @@ export default class ChannelFormModal extends FormModal<ChannelFormModalAttrs> {
       .save(attributes, ownAlert)
       .then(async (channel) => {
         // Antes da sidebar e do `onSaved`, que leem `imageUrl()`.
-        if (!editing && this.useImage() && this.pendingImage) {
-          await this.attachPendingImage(channel as Channel);
+        if (!editing && this.useImage() && this.image.hasPending()) {
+          await this.image.attachTo(channel as Channel);
         }
 
         // O emoji foi salvo, então a imagem sai. Só aqui, para abandonar o form não
         // mudar nada.
         if (editing && !this.useImage() && (channel as Channel).imageUrl()) {
-          await this.clearImage();
+          await this.image.clearSaved();
         }
 
         if (!editing && !chatState.channels.some((c) => c.id() === channel.id())) {
