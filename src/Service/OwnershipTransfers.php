@@ -76,6 +76,42 @@ class OwnershipTransfers
     }
 
     /**
+     * A transferência pendente como o leitor pode vê-la: quem iniciou (ou pode
+     * iniciar) desde o código; o destinatário depois do código; mais ninguém.
+     * `incoming` é true para quem recebe.
+     *
+     * @return array{id: int, fromUserId: int, toUserId: int, confirmed: bool, incoming: bool, expiresAt: string}|null
+     */
+    public function stateFor(Channel $channel, User $actor): ?array
+    {
+        if (! $channel->exists || ! $channel->isCategory()) {
+            return null;
+        }
+
+        $transfer = $this->pending($channel);
+
+        if ($transfer === null) {
+            return null;
+        }
+
+        $actorId = (int) $actor->id;
+        $outgoing = (int) $transfer->from_user_id === $actorId || $actor->can('transferOwnership', $channel);
+
+        if (! $outgoing && ((int) $transfer->to_user_id !== $actorId || ! $transfer->isConfirmed())) {
+            return null;
+        }
+
+        return [
+            'id'         => (int) $transfer->id,
+            'fromUserId' => (int) $transfer->from_user_id,
+            'toUserId'   => (int) $transfer->to_user_id,
+            'confirmed'  => $transfer->isConfirmed(),
+            'incoming'   => ! $outgoing,
+            'expiresAt'  => $transfer->expires_at->toIso8601String(),
+        ];
+    }
+
+    /**
      * Abre a transferência e envia o código. A anterior do mesmo canal é substituída.
      */
     public function start(Channel $channel, User $actor, User $target): ChannelTransfer

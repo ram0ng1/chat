@@ -42,6 +42,12 @@ class ChannelRanks
     public const CACHE_TTL = 86400;
 
     /**
+     * Escritas de cargo por minuto para quem não é admin. Cada uma chega à tela
+     * de todos os membros, então um script no editor viraria um flood de pushes.
+     */
+    public const CHANGES_PER_MINUTE = 30;
+
+    /**
      * @var WeakMap<Channel, array<string, mixed>>
      */
     protected WeakMap $memo;
@@ -49,9 +55,28 @@ class ChannelRanks
     public function __construct(
         protected Cache $cache,
         protected Events $events,
-        protected Translator $translator
+        protected Translator $translator,
+        protected ActionThrottle $throttle
     ) {
         $this->memo = new WeakMap();
+    }
+
+    /**
+     * Conta uma escrita de cargo do ator e recusa a que passa da cota.
+     *
+     * @throws ValidationException
+     */
+    public function assertWithinRate(User $actor): void
+    {
+        if ($actor->isAdmin()) {
+            return;
+        }
+
+        if (! $this->throttle->attempt('ranks.'.$actor->id, self::CHANGES_PER_MINUTE, 60)) {
+            throw new ValidationException([
+                'rankId' => $this->translator->trans('ramon-chat.api.rank_rate_limited'),
+            ]);
+        }
     }
 
     /**

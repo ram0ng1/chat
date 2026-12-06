@@ -169,4 +169,40 @@ class DirectChannels
             )
             ->first();
     }
+
+    /**
+     * O nome do canal para quem lê. Conversa direta não tem nome gravado: o
+     * rótulo são os outros participantes, do ponto de vista do leitor.
+     */
+    public function labelFor(Channel $channel, User $reader): string
+    {
+        if (! $channel->isDirect()) {
+            return (string) ($channel->name ?? '');
+        }
+
+        if ($channel->name !== null && $channel->name !== '') {
+            return $channel->name;
+        }
+
+        // O conjunto já carregado pelo endpoint, se houver: uma query para a
+        // sidebar toda, não uma por conversa.
+        $members = $channel->relationLoaded('directParticipants')
+            ? $channel->getRelation('directParticipants')
+            : $channel->participants;
+
+        $others = $members
+            ->reject(fn (User $u) => $u->id === $reader->id)
+            ->map(fn (User $u) => $u->display_name)
+            ->values();
+
+        if ($others->isEmpty()) {
+            return $this->translator->trans('ramon-chat.api.direct_channel_self');
+        }
+
+        return $others->take(3)->join(', ').(
+            $others->count() > 3
+                ? ' +'.($others->count() - 3)
+                : ''
+        );
+    }
 }

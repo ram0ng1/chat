@@ -9,18 +9,14 @@
 
 namespace Ramon\Chat\Api\Resource;
 
-use Carbon\Carbon;
 use Flarum\Api\Context;
 use Flarum\Api\Endpoint;
 use Flarum\Api\Resource\AbstractDatabaseResource;
 use Flarum\Api\Schema;
 use Flarum\Api\Sort\SortColumn;
-use Flarum\Extension\ExtensionManager;
 use Flarum\Foundation\ValidationException;
 use Flarum\Locale\Translator;
-use Flarum\Settings\SettingsRepositoryInterface;
 use Flarum\User\User;
-use Illuminate\Contracts\Events\Dispatcher as Events;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Arr;
@@ -34,27 +30,18 @@ use Ramon\Chat\Access\VisibilityCache;
 use Ramon\Chat\Channel;
 use Ramon\Chat\ChannelRank;
 use Ramon\Chat\ChannelUser;
-use Ramon\Chat\Event\ChannelModeratorChanged;
-use Ramon\Chat\Event\ChannelStatusChanged;
-use Ramon\Chat\Event\ChannelWasCreated;
-use Ramon\Chat\Event\ChannelWasDeleted;
-use Ramon\Chat\Event\ChannelWasEdited;
-use Ramon\Chat\Event\InviteWasCancelled;
-use Ramon\Chat\Event\InviteWasDeclined;
-use Ramon\Chat\Event\UserJoinedChannel;
-use Ramon\Chat\Event\UserLeftChannel;
-use Ramon\Chat\Event\UsersWereInvited;
-use Ramon\Chat\Event\UserWasInvited;
 use Ramon\Chat\Schedule\CalendarEvents;
 use Ramon\Chat\Schedule\ChannelSchedule;
 use Ramon\Chat\Schedule\OpeningHours;
-use Ramon\Chat\Service\ActionThrottle;
 use Ramon\Chat\Service\ChannelArchiver;
-use Ramon\Chat\Service\ChannelOwnership;
+use Ramon\Chat\Service\ChannelLifecycle;
+use Ramon\Chat\Service\ChannelMembers;
 use Ramon\Chat\Service\ChannelRanks;
+use Ramon\Chat\Service\ChannelSettings;
 use Ramon\Chat\Service\DirectChannels;
 use Ramon\Chat\Service\InvitationManager;
 use Ramon\Chat\Service\MembershipManager;
+use Ramon\Chat\Service\ModeratorManager;
 use Ramon\Chat\Service\OwnershipTransfers;
 use Ramon\Chat\Service\SlowMode;
 use Ramon\Chat\Service\UnreadTracker;
@@ -66,37 +53,35 @@ use Tobyz\JsonApiServer\Exception\ForbiddenException;
  */
 class ChannelResource extends AbstractDatabaseResource
 {
-    /**
-     * Pessoas que alguém que não é admin convida por hora, somando todos os canais.
-     */
-    public const INVITES_PER_HOUR = 100;
+    /** @deprecated 0.5 Use ChannelMembers::INVITES_PER_HOUR. */
+    public const INVITES_PER_HOUR = ChannelMembers::INVITES_PER_HOUR;
+
+    /** @deprecated 0.5 Use ChannelMembers::MEMBERSHIP_CHANGES_PER_MINUTE. */
+    public const MEMBERSHIP_CHANGES_PER_MINUTE = ChannelMembers::MEMBERSHIP_CHANGES_PER_MINUTE;
+
+    /** @deprecated 0.5 Use ChannelLifecycle::CREATED_PER_HOUR. */
+    public const CHANNELS_PER_HOUR = ChannelLifecycle::CREATED_PER_HOUR;
+
+    /** @deprecated 0.5 Use ChannelRanks::CHANGES_PER_MINUTE. */
+    public const RANK_CHANGES_PER_MINUTE = ChannelRanks::CHANGES_PER_MINUTE;
 
     /**
-     * Entradas mais saídas por minuto num canal, para quem não é admin.
+     * O resource traduz HTTP para os serviços: valida o corpo, confere as
+     * abilities da ChannelPolicy e monta a resposta. As regras e os eventos de
+     * cada ação moram em Service\ (membros, moderadores, ciclo de vida,
+     * configurações, cargos, transferência, arquivo).
      */
-    public const MEMBERSHIP_CHANGES_PER_MINUTE = 6;
-
-    /** Canais que alguém que não é admin cria por hora. */
-    public const CHANNELS_PER_HOUR = 10;
-
-    /**
-     * Escritas de rank por minuto para quem não é admin. Cada uma chega à tela de
-     * todos os membros, então um script no editor viraria um flood de pushes.
-     */
-    public const RANK_CHANGES_PER_MINUTE = 30;
-
     public function __construct(
         protected Translator $translator,
-        protected Events $events,
         protected UnreadTracker $unread,
         protected MembershipManager $memberships,
+        protected ChannelMembers $members,
+        protected ModeratorManager $moderators,
+        protected ChannelLifecycle $lifecycle,
+        protected ChannelSettings $channelSettings,
         protected ChannelArchiver $archiver,
-        protected ChannelOwnership $ownership,
         protected InvitationManager $invitations,
-        protected SettingsRepositoryInterface $settings,
         protected SlowMode $slowMode,
-        protected ActionThrottle $throttle,
-        protected ExtensionManager $extensions,
         protected OwnershipTransfers $transfers,
         protected ChannelRanks $ranks,
         protected ChannelSchedule $schedule,
@@ -215,76 +200,27 @@ class ChannelResource extends AbstractDatabaseResource
     public function newModel(OriginalContext $context): object
     {
         if ($context->creating(self::class)) {
-            $channel = new Channel();
-
-            $channel->type = Channel::TYPE_CATEGORY;
-            $channel->status = Channel::STATUS_OPEN;
-            $channel->creator_id = $context->getActor()->id;
-
-            // Explícitos, não defaults da coluna: a resposta sai deste model em
-            // memória, e o que não for setado volta null onde o cliente espera bool.
-            $channel->threading_enabled = (bool) $this->settings->get('ramon-chat.threading_default', false);
-            $channel->is_private = false;
-            $channel->post_permission = Channel::POST_ALL;
-            $channel->auto_join = false;
-            $channel->auto_join_on_reply = false;
-            $channel->post_discussions = false;
-            $channel->allow_channel_wide_mentions = true;
-            $channel->messages_count = 0;
-            $channel->user_count = 0;
-
-            return $channel;
+            return $this->lifecycle->draft($context->getActor());
         }
 
         return parent::newModel($context);
     }
 
     /**
-     * Completa o que o Channel::build() faria: slug, criador como membro (senão o
-     * canal não aparece na sidebar dele) e o anúncio do canal.
+     * Cota de criação, slug, criador como membro e anúncio: ChannelLifecycle.
      */
     #[\Override]
     protected function saveModel(\Illuminate\Database\Eloquent\Model $model, OriginalContext $context): void
     {
         /** @var Channel $model */
-        $isNew = ! $model->exists;
+        $created = ! $model->exists;
         $actor = $context->getActor();
 
-        if ($isNew && ! $actor->isAdmin() && ! $this->throttle->attempt('channel.'.$actor->id, self::CHANNELS_PER_HOUR, 3600)) {
-            throw new ValidationException([
-                'name' => $this->translator->trans('ramon-chat.api.action_rate_limited'),
-            ]);
-        }
-
-        // Slug identifica canal de categoria na URL; conversa direta vai por id,
-        // porque o nome vem dos participantes.
-        if ($model->type === Channel::TYPE_CATEGORY && $model->name !== null && $model->name !== '') {
-            if ($isNew || $model->isDirty('name') || $model->slug === null) {
-                $model->slug = $model->generateSlug($model->name);
-            }
-        }
+        $this->lifecycle->saving($model, $actor);
 
         parent::saveModel($model, $context);
 
-        if (! $isNew) {
-            // Edição sem mudança não vai para broadcast; `wasChanged` reflete o que
-            // o save gravou de fato.
-            if ($model->wasChanged()) {
-                $this->events->dispatch(new ChannelWasEdited($model, $context->getActor()));
-            }
-
-            return;
-        }
-
-        $actor = $context->getActor();
-
-        if ($actor->exists) {
-            $this->memberships->join($model, $actor);
-        }
-
-        $model->refreshMetadata()->save();
-
-        $this->events->dispatch(new ChannelWasCreated($model, $actor));
+        $this->lifecycle->saved($model, $actor, $created);
     }
 
     #[\Override]
@@ -347,15 +283,8 @@ class ChannelResource extends AbstractDatabaseResource
                 ->action(function (Context $context) {
                     /** @var Channel $channel */
                     $channel = $context->model;
-                    $actor = $context->getActor();
 
-                    // Soft delete: uma discussão de arquivo pode citar a transcrição,
-                    // então as linhas ficam até o comando de retenção limpar.
-                    $channel->deleted_at = Carbon::now();
-                    $channel->deleted_by_id = $actor->id;
-                    $channel->save();
-
-                    $this->events->dispatch(new ChannelWasDeleted($channel, $actor));
+                    $this->lifecycle->delete($channel, $context->getActor());
                 }),
 
             Endpoint\Endpoint::make('read')
@@ -404,26 +333,7 @@ class ChannelResource extends AbstractDatabaseResource
                         throw new ForbiddenException();
                     }
 
-                    $this->assertNotTogglingMembership($channel, $actor);
-
-                    // Aceitar convite é entrar. Consumido antes, para o anúncio dizer
-                    // quem convidou.
-                    $invite = $this->invitations->accept($channel, $actor);
-
-                    $membership = $this->memberships->join($channel, $actor, hidden: $hidden);
-
-                    // Só anuncia se algo mudou: entrar onde já está é no-op e não
-                    // pode gravar outra linha "entrou".
-                    if ($membership->wasRecentlyCreated || $membership->wasChanged(['left_at', 'hidden'])) {
-                        $this->events->dispatch(new UserJoinedChannel(
-                            $channel,
-                            $actor,
-                            $actor,
-                            $hidden,
-                            acceptedInvite: $invite !== null,
-                            invitedBy: $invite?->inviter
-                        ));
-                    }
+                    $this->members->join($channel, $actor, $hidden);
 
                     // O registro atualizado, com as flags: o cliente desenha o
                     // composer a partir de `canPostMessage`.
@@ -459,9 +369,11 @@ class ChannelResource extends AbstractDatabaseResource
                         ]);
                     }
 
-                    if (count($ids) > 50) {
+                    if (count($ids) > ChannelMembers::MAX_INVITES_PER_REQUEST) {
                         throw new ValidationException([
-                            'userIds' => $this->translator->trans('ramon-chat.api.members_too_many', ['max' => 50]),
+                            'userIds' => $this->translator->trans('ramon-chat.api.members_too_many', [
+                                'max' => ChannelMembers::MAX_INVITES_PER_REQUEST,
+                            ]),
                         ]);
                     }
 
@@ -472,46 +384,7 @@ class ChannelResource extends AbstractDatabaseResource
                         ->whereIn('id', $ids)
                         ->get();
 
-                    // O mesmo teto de quem abre a conversa direta vale para quem
-                    // entra depois, convites pendentes contados.
-                    if ($channel->isDirect()) {
-                        $present = $channel->memberships()->whereNull('left_at')->pluck('user_id')
-                            ->merge($channel->invites()->pluck('user_id'));
-                        $newcomers = $users->pluck('id')->diff($present);
-
-                        if ($present->unique()->count() + $newcomers->count() > Channel::MAX_DIRECT_PARTICIPANTS) {
-                            throw new ValidationException([
-                                'userIds' => $this->translator->trans('ramon-chat.api.direct_too_many', [
-                                    'max' => Channel::MAX_DIRECT_PARTICIPANTS,
-                                ]),
-                            ]);
-                        }
-                    }
-
-                    // Cada convite é uma notificação alheia, então há cota por hora.
-                    // Cobra por pessoa pedida, não por convite criado: descobrir quais
-                    // seriam pulados é o trabalho que a cota protege.
-                    if (! $actor->isAdmin()) {
-                        foreach ($users as $ignored) {
-                            if (! $this->throttle->attempt('invite.'.$actor->id, self::INVITES_PER_HOUR, 3600)) {
-                                throw new ValidationException([
-                                    'userIds' => $this->translator->trans('ramon-chat.api.invite_rate_limited'),
-                                ]);
-                            }
-                        }
-                    }
-
-                    // Membros e já convidados são pulados lá dentro: repetir não
-                    // acumula convites nem renotifica.
-                    $invited = $this->invitations->invite($channel, $users, $actor);
-
-                    foreach ($invited as $invite) {
-                        $this->events->dispatch(new UserWasInvited($channel, $invite->user, $actor, $invite));
-                    }
-
-                    if ($invited !== []) {
-                        $this->events->dispatch(new UsersWereInvited($channel, $actor, $invited));
-                    }
+                    $this->members->invite($channel, $actor, $users);
 
                     return $this->withMembers($channel)->load('invitedUsers.groups');
                 })
@@ -538,23 +411,7 @@ class ChannelResource extends AbstractDatabaseResource
                         throw new ForbiddenException();
                     }
 
-                    $invite = $this->invitations->accept($channel, $actor);
-
-                    // Outro aceite em paralelo já usou o convite: a entrada é dele,
-                    // e anunciar de novo gravaria a linha "entrou" duas vezes.
-                    if ($invite === null) {
-                        return $channel;
-                    }
-
-                    $this->memberships->join($channel, $actor);
-
-                    $this->events->dispatch(new UserJoinedChannel(
-                        $channel,
-                        $actor,
-                        $actor,
-                        acceptedInvite: true,
-                        invitedBy: $invite->inviter
-                    ));
+                    $this->members->acceptInvite($channel, $actor);
 
                     return $channel;
                 }),
@@ -573,13 +430,7 @@ class ChannelResource extends AbstractDatabaseResource
                         throw new ModelNotFoundException();
                     }
 
-                    $invite = $this->invitations->decline($channel, $actor);
-
-                    // Null se uma resposta em paralelo já consumiu o convite: o
-                    // aviso dela já saiu.
-                    if ($invite !== null) {
-                        $this->events->dispatch(new InviteWasDeclined($channel, $actor, $invite->inviter));
-                    }
+                    $this->members->declineInvite($channel, $actor);
                 })
                 ->response(fn () => new EmptyResponse(204)),
 
@@ -604,15 +455,7 @@ class ChannelResource extends AbstractDatabaseResource
                         ]);
                     }
 
-                    $invite = $this->invitations->cancel($channel, $user);
-
-                    if ($invite === null) {
-                        throw new ValidationException([
-                            'userId' => $this->translator->trans('ramon-chat.api.invite_not_found'),
-                        ]);
-                    }
-
-                    $this->events->dispatch(new InviteWasCancelled($channel, $user, $actor, $invite->inviter));
+                    $this->members->cancelInvite($channel, $actor, $user);
 
                     return $this->withMembers($channel)->load('invitedUsers.groups');
                 })
@@ -642,46 +485,8 @@ class ChannelResource extends AbstractDatabaseResource
                         ]);
                     }
 
-                    // Remover a si mesmo é `leave`, que não exige manageMembers.
-                    if ((int) $user->id === (int) $actor->id) {
-                        throw new ValidationException([
-                            'userId' => $this->translator->trans('ramon-chat.api.cannot_remove_self'),
-                        ]);
-                    }
-
-                    // Ninguém expulsa quem tem permissão maior, senão dois moderadores
-                    // se expulsariam em turnos. Admin é exceção: a palavra dele é final.
-                    if (! $actor->isAdmin() && $user->can('ramon-chat.moderate')) {
-                        throw new ForbiddenException();
-                    }
-
-                    // Mesma regra dentro da sala: moderador do canal não expulsa o dono
-                    // nem outro moderador; só quem controla o canal pode.
-                    $target = $channel->membershipFor($user);
-
-                    // Para quem não vê ocultos, membro oculto não é membro: a resposta
-                    // é a de um estranho, senão o dono acharia quem inspeciona pela
-                    // diferença e o expulsaria.
-                    if ($target !== null && $target->isHidden() && ! $this->ownership->seesHiddenMembers($actor)) {
-                        $target = null;
-                    }
-
-                    if (! $this->ownership->controls($actor, $channel)
-                        && ((int) $channel->creator_id === (int) $user->id
-                            || ($target !== null && $target->isModerator()))) {
-                        throw new ForbiddenException();
-                    }
-
-                    $membership = $target !== null ? $this->memberships->leave($channel, $user, $actor) : null;
-
-                    // Não é membro: sucesso aqui afirmaria uma remoção que não houve.
-                    if ($membership === null) {
-                        throw new ValidationException([
-                            'userId' => $this->translator->trans('ramon-chat.api.not_a_member'),
-                        ]);
-                    }
-
-                    $this->events->dispatch(new UserLeftChannel($channel, $user, $actor, $membership->isHidden()));
+                    // Hierarquia (ninguém expulsa quem está acima) em ChannelMembers.
+                    $this->members->remove($channel, $actor, $user);
 
                     return $this->withMembers($channel);
                 })
@@ -857,16 +662,7 @@ class ChannelResource extends AbstractDatabaseResource
                         throw new ForbiddenException();
                     }
 
-                    $this->assertNotTogglingMembership($channel, $actor);
-
-                    $membership = $this->memberships->leave($channel, $actor, $actor);
-
-                    // Sair de onde não está não muda nada e não pode ser anunciado.
-                    if ($membership !== null) {
-                        $this->events->dispatch(
-                            new UserLeftChannel($channel, $actor, $actor, $membership->isHidden())
-                        );
-                    }
+                    $this->members->leave($channel, $actor);
                 })
                 ->response(fn () => new EmptyResponse(204)),
 
@@ -930,11 +726,7 @@ class ChannelResource extends AbstractDatabaseResource
                         throw new ForbiddenException();
                     }
 
-                    $previous = $channel->status;
-                    $channel->status = $status;
-                    $channel->save();
-
-                    $this->events->dispatch(new ChannelStatusChanged($channel, $previous, $actor));
+                    $this->lifecycle->setStatus($channel, $actor, $status);
 
                     return $channel;
                 }),
@@ -1133,19 +925,19 @@ class ChannelResource extends AbstractDatabaseResource
             // guardar. Mudar o valor exige curadoria global (ver setAudienceFlag()).
             Schema\Boolean::make('autoJoin')
                 ->writable(fn (Channel $c, Context $context) => $this->mayWriteCategoryField($c, $context))
-                ->set(fn (Channel $c, $value, Context $context) => $this->setAudienceFlag($c, 'auto_join', 'autoJoin', $value, $context)),
+                ->set(fn (Channel $c, $value, Context $context) => $this->channelSettings->setAudienceFlag($c, 'auto_join', $value, $context->getActor())),
 
             // Traz as discussões novas da categoria para o canal. Mesma trava: decide
             // que conteúdo do fórum é copiado; o AnnounceDiscussions é a segunda linha.
             Schema\Boolean::make('postDiscussions')
                 ->writable(fn (Channel $c, Context $context) => $this->mayWriteCategoryField($c, $context))
-                ->set(fn (Channel $c, $value, Context $context) => $this->setAudienceFlag($c, 'post_discussions', 'postDiscussions', $value, $context)),
+                ->set(fn (Channel $c, $value, Context $context) => $this->channelSettings->setAudienceFlag($c, 'post_discussions', $value, $context->getActor())),
 
             // Adiciona quem participa da categoria, não todo mundo como o autoJoin,
             // mas ainda inclui quem não pediu: mesma trava.
             Schema\Boolean::make('autoJoinOnReply')
                 ->writable(fn (Channel $c, Context $context) => $this->mayWriteCategoryField($c, $context))
-                ->set(fn (Channel $c, $value, Context $context) => $this->setAudienceFlag($c, 'auto_join_on_reply', 'autoJoinOnReply', $value, $context)),
+                ->set(fn (Channel $c, $value, Context $context) => $this->channelSettings->setAudienceFlag($c, 'auto_join_on_reply', $value, $context->getActor())),
 
             Schema\Boolean::make('allowChannelWideMentions')
                 ->writable(fn (Channel $c, Context $context) => $this->mayWrite($c, $context)),
@@ -1155,7 +947,7 @@ class ChannelResource extends AbstractDatabaseResource
             Schema\Integer::make('tagId')
                 ->nullable()
                 ->writable(fn (Channel $c, Context $context) => $this->mayWriteCategoryField($c, $context))
-                ->set(fn (Channel $c, $value, Context $context) => $this->setTagId($c, $value, $context)),
+                ->set(fn (Channel $c, $value, Context $context) => $this->channelSettings->setTagId($c, $value, $context->getActor())),
 
             Schema\Integer::make('messagesCount'),
             Schema\Integer::make('userCount'),
@@ -1167,7 +959,7 @@ class ChannelResource extends AbstractDatabaseResource
 
             // ── Exibição ──
             Schema\Str::make('displayName')
-                ->get(fn (Channel $c, Context $context) => $this->displayName($c, $context->getActor())),
+                ->get(fn (Channel $c, Context $context) => $this->directChannels->labelFor($c, $context->getActor())),
 
             // ── Membership do ator ──
             Schema\Boolean::make('isFollowing')
@@ -1277,9 +1069,7 @@ class ChannelResource extends AbstractDatabaseResource
                     }
 
                     if (! $c->relationLoaded('participants')) {
-                        $include = explode(',', (string) ($context->request->getQueryParams()['include'] ?? ''));
-
-                        if (! in_array('participants', array_map('trim', $include), true)) {
+                        if (! $this->includes($context, 'participants')) {
                             return [];
                         }
 
@@ -1383,85 +1173,10 @@ class ChannelResource extends AbstractDatabaseResource
         return $this->mayWrite($channel, $context);
     }
 
-    /**
-     * Grava uma chave que vai além da sala (incluir contas, copiar conteúdo do
-     * fórum), mas só muda o valor para quem faz curadoria global (moderador do chat,
-     * `editChannel` ou admin). O campo segue gravável porque o form manda tudo em
-     * todo save (ver autoJoin): o valor igual ao salvo passa, só a mudança é recusada.
-     */
-    protected function setAudienceFlag(Channel $channel, string $column, string $field, mixed $value, Context $context): void
-    {
-        $value = (bool) $value;
-
-        if ($value === (bool) $channel->getAttribute($column)) {
-            return;
-        }
-
-        if (! $this->curatesChannels($context->getActor())) {
-            throw new ValidationException([
-                $field => $this->translator->trans('ramon-chat.api.channel_flag_not_allowed'),
-            ]);
-        }
-
-        $channel->setAttribute($column, $value);
-    }
 
     /**
-     * Vincula ou desvincula a categoria. Recusa categoria invisível ao ator, e
-     * qualquer uma com o flarum/tags desligado: o canal sumiria, porque o
-     * ScopeChannelVisibility falha fechado.
-     */
-    protected function setTagId(Channel $channel, mixed $value, Context $context): void
-    {
-        $tagId = ($value === null || (int) $value <= 0) ? null : (int) $value;
-
-        if ($tagId === ($channel->tag_id === null ? null : (int) $channel->tag_id)) {
-            return;
-        }
-
-        if ($tagId !== null) {
-            $visible = $this->extensions->isEnabled('flarum-tags')
-                && \Flarum\Tags\Tag::query()
-                    // @phpstan-ignore method.notFound (Flarum model scope)
-                    ->whereVisibleTo($context->getActor())
-                    ->whereKey($tagId)
-                    ->exists();
-
-            if (! $visible) {
-                throw new ValidationException([
-                    'tagId' => $this->translator->trans('ramon-chat.api.channel_tag_not_found'),
-                ]);
-            }
-        }
-
-        $channel->tag_id = $tagId;
-    }
-
-    protected function curatesChannels(User $actor): bool
-    {
-        return $actor->hasPermission('ramon-chat.moderate')
-            || $actor->hasPermission('ramon-chat.editChannel');
-    }
-
-    /**
-     * Entrar e sair gravam uma linha na sala, então ir e voltar vira flood. Admins
-     * ficam isentos, como no RateLimiter.
-     */
-    protected function assertNotTogglingMembership(Channel $channel, User $actor): void
-    {
-        if ($actor->isAdmin()) {
-            return;
-        }
-
-        if (! $this->throttle->attempt('membership.'.$actor->id.'.'.$channel->id, self::MEMBERSHIP_CHANGES_PER_MINUTE, 60)) {
-            throw new ValidationException([
-                'channel' => $this->translator->trans('ramon-chat.api.membership_rate_limited'),
-            ]);
-        }
-    }
-
-    /**
-     * Executa uma escrita de rank e responde com o canal, que traz o `rankBook` novo.
+     * Executa uma escrita de cargo e responde com o canal, que traz o `rankBook`
+     * novo. Regras e cota: ChannelRanks.
      *
      * @param  callable(Channel, User, array<string, mixed>): mixed  $write
      */
@@ -1475,12 +1190,7 @@ class ChannelResource extends AbstractDatabaseResource
             throw new ForbiddenException();
         }
 
-        if (! $actor->isAdmin()
-            && ! $this->throttle->attempt('ranks.'.$actor->id, self::RANK_CHANGES_PER_MINUTE, 60)) {
-            throw new ValidationException([
-                'rankId' => $this->translator->trans('ramon-chat.api.rank_rate_limited'),
-            ]);
-        }
+        $this->ranks->assertWithinRate($actor);
 
         // Nome, cor, ícone e permissões o ChannelRanks valida campo a campo; aqui
         // fica a forma do que ele recebe já convertido (listas e ids).
@@ -1539,8 +1249,7 @@ class ChannelResource extends AbstractDatabaseResource
     }
 
     /**
-     * Dá ou tira o papel de moderador do canal, só em membership ativa: dado a quem
-     * saiu, viraria surpresa no dia em que voltasse.
+     * Dá ou tira o papel de moderador do canal (ModeratorManager).
      */
     protected function setModerator(Context $context, bool $moderator): Channel
     {
@@ -1560,73 +1269,34 @@ class ChannelResource extends AbstractDatabaseResource
             ]);
         }
 
-        $membership = $channel->membershipFor($user);
-
-        // Para quem não vê ocultos, membro oculto é não membro, como em
-        // `removeMember`: a resposta diferente denunciaria quem inspeciona, e
-        // promovê-lo anunciaria o nome dele à sala.
-        if ($membership !== null && $membership->isHidden() && ! $this->ownership->seesHiddenMembers($actor)) {
-            $membership = null;
-        }
-
-        if ($membership === null || $membership->hasLeft()) {
-            throw new ValidationException([
-                'userId' => $this->translator->trans('ramon-chat.api.not_a_member'),
-            ]);
-        }
-
-        if ($membership->isModerator() !== $moderator) {
-            $membership->is_moderator = $moderator;
-            // Quando o papel foi dado decide quem herda o canal se o dono sair
-            // (OwnershipSuccession).
-            $membership->moderator_since = $moderator ? Carbon::now() : null;
-            $membership->save();
-
-            $this->events->dispatch(new ChannelModeratorChanged($channel, $user, $moderator, $actor));
-        }
+        $this->moderators->set($channel, $actor, $user, $moderator);
 
         return $this->withMembers($channel);
     }
 
     /**
+     * A transferência pendente, só junto da lista de membros (como
+     * `moderatorIds`). O que cada leitor vê: OwnershipTransfers::stateFor().
+     *
      * @return array<string, mixed>|null
      */
     protected function transferState(Channel $channel, Context $context): ?array
     {
-        if (! $channel->exists || ! $channel->isCategory()) {
+        if (! $channel->relationLoaded('participants') && ! $this->includes($context, 'participants')) {
             return null;
         }
 
-        if (! $channel->relationLoaded('participants')) {
-            $include = explode(',', (string) ($context->request->getQueryParams()['include'] ?? ''));
+        return $this->transfers->stateFor($channel, $context->getActor());
+    }
 
-            if (! in_array('participants', array_map('trim', $include), true)) {
-                return null;
-            }
-        }
+    /**
+     * Se o pedido trouxe `?include=` com a relação.
+     */
+    protected function includes(Context $context, string $relation): bool
+    {
+        $include = explode(',', (string) ($context->request->getQueryParams()['include'] ?? ''));
 
-        $transfer = $this->transfers->pending($channel);
-
-        if ($transfer === null) {
-            return null;
-        }
-
-        $actor = $context->getActor();
-        $actorId = (int) $actor->id;
-        $outgoing = (int) $transfer->from_user_id === $actorId || $actor->can('transferOwnership', $channel);
-
-        if (! $outgoing && ((int) $transfer->to_user_id !== $actorId || ! $transfer->isConfirmed())) {
-            return null;
-        }
-
-        return [
-            'id'         => (int) $transfer->id,
-            'fromUserId' => (int) $transfer->from_user_id,
-            'toUserId'   => (int) $transfer->to_user_id,
-            'confirmed'  => $transfer->isConfirmed(),
-            'incoming'   => ! $outgoing,
-            'expiresAt'  => $transfer->expires_at->toIso8601String(),
-        ];
+        return in_array($relation, array_map('trim', $include), true);
     }
 
     /**
@@ -1652,41 +1322,5 @@ class ChannelResource extends AbstractDatabaseResource
         }
 
         return $channel->membershipFor($actor);
-    }
-
-    /**
-     * Conversa direta não tem nome gravado: o rótulo são os outros participantes,
-     * do ponto de vista de quem lê.
-     */
-    protected function displayName(Channel $channel, User $actor): string
-    {
-        if (! $channel->isDirect()) {
-            return (string) ($channel->name ?? '');
-        }
-
-        if ($channel->name !== null && $channel->name !== '') {
-            return $channel->name;
-        }
-
-        // O conjunto já carregado pelo endpoint, se houver: uma query para a
-        // sidebar toda, não uma por conversa.
-        $members = $channel->relationLoaded('directParticipants')
-            ? $channel->getRelation('directParticipants')
-            : $channel->participants;
-
-        $others = $members
-            ->reject(fn (User $u) => $u->id === $actor->id)
-            ->map(fn (User $u) => $u->display_name)
-            ->values();
-
-        if ($others->isEmpty()) {
-            return $this->translator->trans('ramon-chat.api.direct_channel_self');
-        }
-
-        return $others->take(3)->join(', ').(
-            $others->count() > 3
-                ? ' +'.($others->count() - 3)
-                : ''
-        );
     }
 }
