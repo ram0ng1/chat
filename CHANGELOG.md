@@ -38,6 +38,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 - This changelog.
+- JS unit tests (`npm test` in `js/`) for the forum's pure helpers: message length limits, rank colours (checked against the PHP `RankPalette` output, so the editor preview and the saved colour can't drift apart), the file URL allowlist and emoji shortcodes. They run on Node's built-in test runner, with no new dependency, and the frontend workflow runs them on every push.
 - A "Chat" section on the user settings page (`/settings`). Members can turn the chat off for their account, choose between the drawer and the full page, mute the notification sound, opt out of `@here`/`@all` and stop chat mention emails. These preferences already existed but had no controls.
 - `php flarum chat:recount [--channel=ID ...]` recalculates the chat's counters (messages, members, thread replies, unread) from the database. Run it after editing the database by hand or after an import.
 
