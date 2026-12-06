@@ -23,6 +23,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Performance
 - The channel list no longer runs queries per channel. Visibility, the reader's membership, whether they left and the unread count of channels open to everyone are now loaded once per page, so a full sidebar costs the same number of queries as a short one. In the test suite, a page of 40 mixed channels went from 98 queries to 18.
 - A channel moderator reading messages no longer costs one query per author: the authors' memberships, which decide whether the moderator may delete their messages, are loaded once per page.
+- Message search (`filter[q]`) uses the database's text search, like the core does for posts: a `FULLTEXT` index on MySQL and MariaDB, and a GIN index over `to_tsvector` on PostgreSQL with the forum's `pgsql_search_configuration`. SQLite, the core's CJK mode and words shorter than three letters still use `LIKE`. `LIKE` wildcards in the search term are now matched literally on every database. On large forums, the migration that adds the index can take a few minutes on MySQL and MariaDB.
 
 ### Added
 - This changelog.
