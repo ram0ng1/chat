@@ -42,7 +42,9 @@ use Ramon\Chat\Service\ActionThrottle;
 use Ramon\Chat\Service\ChannelOwnership;
 use Ramon\Chat\Service\ChannelRanks;
 use Ramon\Chat\Service\MessageDispatcher;
+use Ramon\Chat\Service\MessageMover;
 use Ramon\Chat\Service\SystemDataPresenter;
+use Ramon\Chat\Service\TranscriptRenderer;
 use Ramon\Chat\Thread;
 use Tobyz\JsonApiServer\Context as OriginalContext;
 use Tobyz\JsonApiServer\Exception\ForbiddenException;
@@ -62,7 +64,9 @@ class MessageResource extends AbstractDatabaseResource
         protected ChannelRanks $ranks,
         protected SystemDataPresenter $systemData,
         protected ChannelOwnership $ownership,
-        protected RequestAttributes $request
+        protected RequestAttributes $request,
+        protected MessageMover $mover,
+        protected TranscriptRenderer $transcript
     ) {
     }
 
@@ -110,6 +114,22 @@ class MessageResource extends AbstractDatabaseResource
     protected const MAX_DISTINCT_REACTIONS = 20;
 
     protected const MAX_REACTIONS_PER_USER = 10;
+
+    protected const MAX_TRANSCRIPT_MESSAGES = 200;
+
+    /**
+     * Ids de uma seleção, sem repetidos e sem zero. Já validados como inteiros.
+     *
+     * @param  mixed  $ids
+     * @return int[]
+     */
+    protected function messageIds(mixed $ids): array
+    {
+        return array_values(array_unique(array_filter(
+            array_map('intval', is_array($ids) ? $ids : []),
+            fn (int $id) => $id > 0
+        )));
+    }
 
     #[\Override]
     public function type(): string
@@ -541,11 +561,136 @@ class MessageResource extends AbstractDatabaseResource
                     ])->values()->all();
                 })
                 // Array, não model, então a resposta é montada aqui: o
-                // Endpoint::handle() só serializa sozinho o $context->model.
-                ->response(fn ($data) => new JsonResponse([
+                // Endpoint::handle() só serializa sozinho o $context->model. O
+                // primeiro argumento é o contexto; com um só parâmetro, a resposta
+                // serializava o contexto no lugar das revisões.
+                ->response(fn (Context $context, array $data) => new JsonResponse([
                     'data' => [
                         'type'       => 'chat-message-revisions',
                         'attributes' => ['revisions' => $data],
+                    ],
+                ])),
+
+            // Move mensagens para outro canal (ação de moderador). As regras e a
+            // transação ficam no Service\MessageMover.
+            Endpoint\Endpoint::make('move')
+                ->route('POST', '/move')
+                ->authenticated()
+                ->action(function (Context $context) {
+                    $actor = $context->getActor();
+
+                    // A permissão crua, não o Gate: `can()` com nome de permissão cai
+                    // no fallback do Gate, que a policy genérica de qualquer extensão
+                    // responde.
+                    if (! $actor->hasPermission('ramon-chat.moderate')) {
+                        throw new ForbiddenException();
+                    }
+
+                    $empty = $this->translator->trans('ramon-chat.api.move_empty');
+                    $notFound = $this->translator->trans('ramon-chat.api.channel_not_found');
+
+                    $attributes = $this->request->validate($context, [
+                        'messageIds'   => 'required|array',
+                        'messageIds.*' => 'integer',
+                        'channelId'    => 'required|integer',
+                    ], [
+                        'messageIds.required' => $empty,
+                        'messageIds.array'    => $empty,
+                        'channelId.required'  => $notFound,
+                        'channelId.integer'   => $notFound,
+                    ]);
+
+                    $ids = $this->messageIds($attributes['messageIds']);
+
+                    if ($ids === []) {
+                        throw new ValidationException(['messageIds' => $empty]);
+                    }
+
+                    if (count($ids) > MessageMover::MAX_MESSAGES) {
+                        throw new ValidationException([
+                            'messageIds' => $this->translator->trans('ramon-chat.api.move_too_many', [
+                                'max' => MessageMover::MAX_MESSAGES,
+                            ]),
+                        ]);
+                    }
+
+                    $target = (int) $attributes['channelId'];
+
+                    return [
+                        'moved'     => $this->mover->move($actor, $ids, $target),
+                        'channelId' => $target,
+                    ];
+                })
+                ->response(fn (Context $context, array $data) => new JsonResponse([
+                    'data' => [
+                        'type'       => 'chat-message-moves',
+                        'attributes' => $data,
+                    ],
+                ])),
+
+            // Transcrição das mensagens selecionadas, em markup ("Citar na
+            // discussão") ou texto puro ("Copiar"). Renderizada no servidor para
+            // sair igual ao arquivamento e o cliente não reimplementar as regras
+            // de citação.
+            Endpoint\Endpoint::make('transcript')
+                ->route('POST', '/transcript')
+                ->authenticated()
+                ->action(function (Context $context) {
+                    $empty = $this->translator->trans('ramon-chat.api.transcript_empty');
+
+                    $attributes = $this->request->validate($context, [
+                        'messageIds'   => 'required|array',
+                        'messageIds.*' => 'integer',
+                        'format'       => 'nullable|string|in:markup,plain',
+                    ], [
+                        'messageIds.required' => $empty,
+                        'messageIds.array'    => $empty,
+                    ]);
+
+                    $ids = $this->messageIds($attributes['messageIds']);
+
+                    if ($ids === []) {
+                        throw new ValidationException(['messageIds' => $empty]);
+                    }
+
+                    if (count($ids) > self::MAX_TRANSCRIPT_MESSAGES) {
+                        throw new ValidationException([
+                            'messageIds' => $this->translator->trans('ramon-chat.api.transcript_too_many', [
+                                'max' => self::MAX_TRANSCRIPT_MESSAGES,
+                            ]),
+                        ]);
+                    }
+
+                    // whereVisibleTo é toda a fronteira de segurança: a seleção pode
+                    // citar qualquer id, e só volta o que o ator pode ler.
+                    $messages = Message::query()
+                        ->whereVisibleTo($context->getActor())
+                        ->whereIn('id', $ids)
+                        ->with(['user', 'uploads', 'webhook', 'channel'])
+                        ->orderBy('id')
+                        ->get();
+
+                    if ($messages->isEmpty()) {
+                        throw new ValidationException(['messageIds' => $empty]);
+                    }
+
+                    $format = ($attributes['format'] ?? null) === 'plain' ? 'plain' : 'markup';
+
+                    return [
+                        'format'  => $format,
+                        'content' => $format === 'plain'
+                            ? $this->transcript->renderPlain($messages)
+                            : $this->transcript->render($messages),
+                        // O que entrou de fato, para o cliente avisar quando ids
+                        // ilegíveis ficaram de fora.
+                        'count'   => $messages->count(),
+                        'omitted' => count($ids) - $messages->count(),
+                    ];
+                })
+                ->response(fn (Context $context, array $data) => new JsonResponse([
+                    'data' => [
+                        'type'       => 'chat-transcripts',
+                        'attributes' => $data,
                     ],
                 ])),
 

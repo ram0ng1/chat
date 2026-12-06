@@ -7,24 +7,17 @@
  * file that was distributed with this source code.
  */
 
-namespace Ramon\Chat\Api\Controller;
+namespace Ramon\Chat\Service;
 
 use Flarum\Foundation\ValidationException;
-use Flarum\Http\RequestUtil;
-use Flarum\User\Exception\PermissionDeniedException;
 use Flarum\Locale\Translator;
+use Flarum\User\User;
 use Illuminate\Contracts\Events\Dispatcher as Events;
 use Illuminate\Database\UniqueConstraintViolationException;
-use Illuminate\Support\Arr;
-use Laminas\Diactoros\Response\JsonResponse;
-use Psr\Http\Message\ResponseInterface;
-use Psr\Http\Message\ServerRequestInterface;
-use Psr\Http\Server\RequestHandlerInterface;
 use Ramon\Chat\Channel;
 use Ramon\Chat\Event\MessagesWereMoved;
 use Ramon\Chat\Event\MessageWasMoved;
 use Ramon\Chat\Message;
-use Ramon\Chat\Service\UploadPrivacy;
 use Ramon\Chat\Thread;
 use Tobyz\JsonApiServer\Exception\ForbiddenException;
 
@@ -32,10 +25,15 @@ use Tobyz\JsonApiServer\Exception\ForbiddenException;
  * Move mensagens para outro canal (ação de moderador). É a única operação que
  * quebra a sequência (channel_id, number): cada mensagem é renumerada no destino
  * e os contadores dos dois canais são recalculados depois.
+ *
+ * Os eventos saem depois do commit. Os listeners de `MessageWasMoved` mexem em
+ * arquivos no disco (anexos que viram privados) e nas não lidas; dentro da
+ * transação, um rollback deixaria o disco e os contadores apontando para um
+ * move que não aconteceu.
  */
-class MoveMessagesController implements RequestHandlerInterface
+class MessageMover
 {
-    protected const MAX_MESSAGES = 100;
+    public const MAX_MESSAGES = 100;
 
     public function __construct(
         protected Events $events,
@@ -43,42 +41,19 @@ class MoveMessagesController implements RequestHandlerInterface
     ) {
     }
 
-    #[\Override]
-    public function handle(ServerRequestInterface $request): ResponseInterface
+    /**
+     * @param  int[]  $ids
+     * @return int quantas mensagens mudaram de canal
+     *
+     * @throws ValidationException
+     * @throws ForbiddenException
+     */
+    public function move(User $actor, array $ids, int $targetId): int
     {
-        $actor = RequestUtil::getActor($request);
-        $actor->assertRegistered();
-        // A permissão crua, não o Gate: `can()` com nome de permissão cai no
-        // fallback do Gate, que a policy genérica de qualquer extensão responde.
-        if (! $actor->hasPermission('ramon-chat.moderate')) {
-            throw new PermissionDeniedException();
-        }
-
-        $body = $request->getParsedBody();
-        $attributes = (array) Arr::get($body, 'data.attributes', []);
-
-        $ids = array_values(array_unique(array_filter(
-            array_map('intval', (array) Arr::get($attributes, 'messageIds', []))
-        )));
-
-        if ($ids === []) {
-            throw new ValidationException([
-                'messageIds' => $this->translator->trans('ramon-chat.api.move_empty'),
-            ]);
-        }
-
-        if (count($ids) > self::MAX_MESSAGES) {
-            throw new ValidationException([
-                'messageIds' => $this->translator->trans('ramon-chat.api.move_too_many', [
-                    'max' => self::MAX_MESSAGES,
-                ]),
-            ]);
-        }
-
         /** @var Channel|null $target */
         $target = Channel::query()
             ->whereVisibleTo($actor)
-            ->find((int) Arr::get($attributes, 'channelId'));
+            ->find($targetId);
 
         if ($target === null) {
             throw new ValidationException([
@@ -131,14 +106,15 @@ class MoveMessagesController implements RequestHandlerInterface
 
         $bySource = [];
         $leftThreads = [];
+        /** @var MessageWasMoved[] $events */
+        $events = [];
 
         // Um envio ao destino no meio do move pode pegar o mesmo número. O índice
         // único barra a duplicata e a transação volta inteira; o moderador recebe
         // um pedido para tentar de novo, não um 500.
         try {
-            $moved = Message::query()->getConnection()->transaction(function () use ($messages, $target, $actor, &$bySource, &$leftThreads) {
+            Message::query()->getConnection()->transaction(function () use ($messages, $target, $actor, &$bySource, &$leftThreads, &$events) {
                 $affected = [];
-                $moved = 0;
 
                 // Threads das mensagens movidas, capturadas antes do loop soltá-las.
                 // Os ponteiros (raiz, última resposta) podem apontar para outro canal,
@@ -178,9 +154,8 @@ class MoveMessagesController implements RequestHandlerInterface
                     }
 
                     $message->save();
-                    $moved++;
 
-                    $this->events->dispatch(new MessageWasMoved($message, $source ?? $target, $target, $actor));
+                    $events[] = new MessageWasMoved($message, $source ?? $target, $target, $actor);
                 }
 
                 // A thread fica no canal com as respostas; só a raiz sai. As
@@ -202,8 +177,6 @@ class MoveMessagesController implements RequestHandlerInterface
                 foreach ($affected as $channel) {
                     $channel->refreshMetadata()->save();
                 }
-
-                return $moved;
             });
         } catch (UniqueConstraintViolationException) {
             throw new ValidationException([
@@ -211,20 +184,16 @@ class MoveMessagesController implements RequestHandlerInterface
             ]);
         }
 
-        // Depois do commit, para o cliente que refaz o fetch no push já ler as
-        // linhas no lugar novo.
+        foreach ($events as $event) {
+            $this->events->dispatch($event);
+        }
+
+        // Por último, para o cliente que refaz o fetch no push já ler as linhas no
+        // lugar novo e com as não lidas recontadas.
         $sources = Channel::query()->whereKey(array_keys($bySource))->get()->keyBy('id')->all();
 
         $this->events->dispatch(new MessagesWereMoved($bySource, $sources, $target, $leftThreads, $actor));
 
-        return new JsonResponse([
-            'data' => [
-                'type'       => 'chat-message-moves',
-                'attributes' => [
-                    'moved'     => $moved,
-                    'channelId' => $target->id,
-                ],
-            ],
-        ]);
+        return count($events);
     }
 }

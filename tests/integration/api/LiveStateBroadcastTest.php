@@ -145,7 +145,7 @@ class LiveStateBroadcastTest extends TestCase
     {
         $this->listen(MessagesWereMoved::class);
 
-        $response = $this->send($this->request('POST', '/api/chat/messages/move', [
+        $response = $this->send($this->request('POST', '/api/chat-messages/move', [
             'authenticatedAs' => 1,
             'json'            => ['data' => ['attributes' => ['messageIds' => [2, 3], 'channelId' => self::CH_PRIVATE]]],
         ]));

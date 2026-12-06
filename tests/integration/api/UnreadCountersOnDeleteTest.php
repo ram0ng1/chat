@@ -178,7 +178,7 @@ class UnreadCountersOnDeleteTest extends TestCase
         $this->seedCounters($tracker);
 
         $response = $this->send(
-            $this->request('POST', '/api/chat/messages/move', [
+            $this->request('POST', '/api/chat-messages/move', [
                 'authenticatedAs' => 1,
                 'json'            => ['data' => ['attributes' => ['messageIds' => [3], 'channelId' => 2]]],
             ])
