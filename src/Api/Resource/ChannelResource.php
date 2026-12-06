@@ -23,9 +23,11 @@ use Flarum\User\User;
 use Illuminate\Contracts\Events\Dispatcher as Events;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Arr;
+use Illuminate\Validation\Rule;
 use InvalidArgumentException;
 use Laminas\Diactoros\Response\EmptyResponse;
 use Ramon\Chat\Access\ScopeChannelVisibility;
+use Ramon\Chat\Api\RequestAttributes;
 use Ramon\Chat\Access\VisibilityCache;
 use Ramon\Chat\Channel;
 use Ramon\Chat\ChannelRank;
@@ -95,7 +97,8 @@ class ChannelResource extends AbstractDatabaseResource
         protected ChannelRanks $ranks,
         protected ChannelSchedule $schedule,
         protected CalendarEvents $calendar,
-        protected VisibilityCache $visibility
+        protected VisibilityCache $visibility,
+        protected RequestAttributes $request
     ) {
     }
 
@@ -354,7 +357,9 @@ class ChannelResource extends AbstractDatabaseResource
                         throw new ForbiddenException();
                     }
 
-                    $upTo = Arr::get($context->body(), 'data.attributes.lastReadMessageId');
+                    $upTo = $this->request->validate($context, [
+                        'lastReadMessageId' => 'nullable|integer|min:1',
+                    ])['lastReadMessageId'] ?? null;
 
                     // O marcador de leitura mora na membership; num canal para todos
                     // o leitor pode ainda não ter uma, e ler é o que a cria.
@@ -376,7 +381,9 @@ class ChannelResource extends AbstractDatabaseResource
                     $channel = $context->model;
                     $actor = $context->getActor();
 
-                    $hidden = (bool) Arr::get($context->body(), 'data.attributes.hidden', false);
+                    $hidden = (bool) ($this->request->validate($context, [
+                        'hidden' => 'boolean',
+                    ])['hidden'] ?? false);
 
                     // Entrar e entrar oculto são direitos separados: forjar
                     // `hidden: true` dá 403, não uma membership invisível.
@@ -425,10 +432,13 @@ class ChannelResource extends AbstractDatabaseResource
                         throw new ForbiddenException();
                     }
 
-                    $ids = array_values(array_unique(array_filter(array_map(
+                    $ids = array_values(array_unique(array_map(
                         'intval',
-                        (array) Arr::get($context->body(), 'data.attributes.userIds', [])
-                    ))));
+                        $this->request->validate($context, [
+                            'userIds' => 'array',
+                            'userIds.*' => 'integer|min:1',
+                        ])['userIds'] ?? []
+                    )));
 
                     if ($ids === []) {
                         throw new ValidationException([
@@ -509,12 +519,7 @@ class ChannelResource extends AbstractDatabaseResource
                         throw new ForbiddenException();
                     }
 
-                    $userId = (int) Arr::get($context->body(), 'data.attributes.userId', 0);
-
-                    $user = $userId > 0
-                        // @phpstan-ignore method.notFound (Flarum model scope)
-                        ? User::query()->whereVisibleTo($actor)->whereKey($userId)->first()
-                        : null;
+                    $user = $this->findTargetUser($context);
 
                     if ($user === null) {
                         throw new ValidationException([
@@ -550,13 +555,9 @@ class ChannelResource extends AbstractDatabaseResource
                         throw new ForbiddenException();
                     }
 
-                    $userId = (int) Arr::get($context->body(), 'data.attributes.userId', 0);
-
                     // Com scope de visibilidade, como em `addMembers`, para não servir
                     // de sonda de contas.
-                    $user = $userId > 0
-                        ? User::query()->whereVisibleTo($actor)->whereKey($userId)->first()
-                        : null;
+                    $user = $this->findTargetUser($context);
 
                     if ($user === null) {
                         throw new ValidationException([
@@ -638,12 +639,7 @@ class ChannelResource extends AbstractDatabaseResource
                         throw new ForbiddenException();
                     }
 
-                    $userId = (int) Arr::get($context->body(), 'data.attributes.userId', 0);
-
-                    $user = $userId > 0
-                        // @phpstan-ignore method.notFound (Flarum model scope)
-                        ? User::query()->whereVisibleTo($actor)->whereKey($userId)->first()
-                        : null;
+                    $user = $this->findTargetUser($context);
 
                     if ($user === null) {
                         throw new ValidationException([
@@ -667,7 +663,9 @@ class ChannelResource extends AbstractDatabaseResource
                     $this->transfers->confirm(
                         $channel,
                         $context->getActor(),
-                        (string) Arr::get($context->body(), 'data.attributes.code', '')
+                        (string) ($this->request->validate($context, [
+                            'code' => 'nullable|string|max:64',
+                        ])['code'] ?? '')
                     );
 
                     return $this->withMembers($channel);
@@ -758,12 +756,7 @@ class ChannelResource extends AbstractDatabaseResource
                 ->action(fn (Context $context) => $this->rankAction(
                     $context,
                     function (Channel $channel, User $actor, array $attributes) {
-                        $userId = (int) ($attributes['userId'] ?? 0);
-
-                        $user = $userId > 0
-                            // @phpstan-ignore method.notFound (Flarum model scope)
-                            ? User::query()->whereVisibleTo($actor)->whereKey($userId)->first()
-                            : null;
+                        $user = $this->findVisibleUser($actor, (int) ($attributes['userId'] ?? 0));
 
                         if ($user === null) {
                             throw new ValidationException([
@@ -816,17 +809,16 @@ class ChannelResource extends AbstractDatabaseResource
                         throw new ForbiddenException();
                     }
 
-                    $attributes = Arr::get($context->body(), 'data.attributes', []);
+                    $attributes = $this->request->validate($context, [
+                        'notificationLevel' => ['nullable', 'integer', Rule::in(ChannelUser::levels())],
+                        'muted' => 'nullable|boolean',
+                    ]);
 
                     $this->memberships->updatePreferences(
                         $channel,
                         $actor,
-                        Arr::has($attributes, 'notificationLevel')
-                            ? (int) Arr::get($attributes, 'notificationLevel')
-                            : null,
-                        Arr::has($attributes, 'muted')
-                            ? (bool) Arr::get($attributes, 'muted')
-                            : null
+                        isset($attributes['notificationLevel']) ? (int) $attributes['notificationLevel'] : null,
+                        isset($attributes['muted']) ? (bool) $attributes['muted'] : null
                     );
                 })
                 ->response(fn () => new EmptyResponse(204)),
@@ -839,7 +831,9 @@ class ChannelResource extends AbstractDatabaseResource
                     $channel = $context->model;
                     $actor = $context->getActor();
 
-                    $status = (string) Arr::get($context->body(), 'data.attributes.status', '');
+                    $status = $this->request->validate($context, [
+                        'status' => 'nullable|string',
+                    ])['status'] ?? '';
 
                     if (! in_array($status, [Channel::STATUS_OPEN, Channel::STATUS_CLOSED], true)) {
                         throw new ValidationException([
@@ -880,15 +874,17 @@ class ChannelResource extends AbstractDatabaseResource
                         throw new ForbiddenException();
                     }
 
-                    $attributes = Arr::get($context->body(), 'data.attributes', []);
+                    // 80 é o teto de título de discussão do core (DiscussionValidator).
+                    $attributes = $this->request->validate($context, [
+                        'discussionId' => 'nullable|integer|min:1',
+                        'title' => 'nullable|string|max:80',
+                    ]);
 
                     $this->archiver->archive(
                         $channel,
                         $actor,
-                        discussionId: Arr::get($attributes, 'discussionId') !== null
-                            ? (int) Arr::get($attributes, 'discussionId')
-                            : null,
-                        title: Arr::get($attributes, 'title')
+                        discussionId: isset($attributes['discussionId']) ? (int) $attributes['discussionId'] : null,
+                        title: $attributes['title'] ?? null
                     );
 
                     return $channel;
@@ -1409,11 +1405,46 @@ class ChannelResource extends AbstractDatabaseResource
             ]);
         }
 
-        $attributes = Arr::get($context->body(), 'data.attributes', []);
+        // Nome, cor, ícone e permissões o ChannelRanks valida campo a campo; aqui
+        // fica a forma do que ele recebe já convertido (listas e ids).
+        $structural = $this->request->validate($context, [
+            'rankIds' => 'array',
+            'rankIds.*' => 'integer|min:1',
+            'userId' => 'nullable|integer|min:1',
+        ]);
 
-        $write($channel, $actor, is_array($attributes) ? $attributes : []);
+        /** @var array<string, mixed> $attributes */
+        $attributes = array_merge((array) Arr::get($context->body() ?? [], 'data.attributes', []), $structural);
+
+        $write($channel, $actor, $attributes);
 
         return $channel;
+    }
+
+    /**
+     * O `userId` do corpo, resolvido só entre quem o ator vê: um id fora disso
+     * dá a mesma resposta de um inexistente, para a rota não sondar contas.
+     *
+     * @throws ValidationException quando `userId` não é um id
+     */
+    protected function findTargetUser(Context $context): ?User
+    {
+        $userId = $this->request->validate($context, [
+            'userId' => 'nullable|integer|min:1',
+        ])['userId'] ?? 0;
+
+        return $this->findVisibleUser($context->getActor(), (int) $userId);
+    }
+
+    protected function findVisibleUser(User $actor, int $userId): ?User
+    {
+        if ($userId <= 0) {
+            return null;
+        }
+
+        /** @var User|null */
+        // @phpstan-ignore method.notFound (Flarum model scope)
+        return User::query()->whereVisibleTo($actor)->whereKey($userId)->first();
     }
 
     /**
@@ -1444,11 +1475,7 @@ class ChannelResource extends AbstractDatabaseResource
             throw new ForbiddenException();
         }
 
-        $userId = (int) Arr::get($context->body(), 'data.attributes.userId', 0);
-
-        $user = $userId > 0
-            ? User::query()->whereVisibleTo($actor)->whereKey($userId)->first()
-            : null;
+        $user = $this->findTargetUser($context);
 
         if ($user === null) {
             throw new ValidationException([

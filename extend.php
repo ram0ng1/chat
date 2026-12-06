@@ -311,6 +311,8 @@ return [
 
         ->addSearcher(Message::class, Search\MessageSearcher::class)
         ->addFilter(Search\MessageSearcher::class, Search\Filter\MessageChannelFilter::class)
+        ->addFilter(Search\MessageSearcher::class, Search\Filter\MessageIncludeThreadRepliesFilter::class)
+        ->addMutator(Search\MessageSearcher::class, Search\ExcludeThreadReplies::class)
         ->addFilter(Search\MessageSearcher::class, Search\Filter\MessageThreadFilter::class)
         ->addFilter(Search\MessageSearcher::class, Search\Filter\MessageBeforeFilter::class)
         ->addFilter(Search\MessageSearcher::class, Search\Filter\MessageAfterFilter::class)
