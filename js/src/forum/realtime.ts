@@ -88,14 +88,60 @@ interface MessagePayload {
  */
 let bound = false;
 
+/** O pedaço do canal Pusher que o chat usa. */
+interface PusherChannel {
+  bind(event: string, callback: (data: unknown) => void): unknown;
+  subscribed?: boolean;
+}
+
+/** O pedaço da conexão Pusher que o chat usa. */
+interface PusherConnection {
+  state: string;
+  bind(event: 'state_change', callback: (states: { previous: string; current: string }) => void): unknown;
+}
+
+/** O que o flarum/realtime pendura em `app`. */
+interface RealtimeApp {
+  websocket?: {
+    connection?: PusherConnection;
+    subscribe?: (name: string) => PusherChannel;
+  };
+  websocket_channels?: { user?: PusherChannel | null };
+}
+
+function realtimeApp(): RealtimeApp {
+  return app as unknown as RealtimeApp;
+}
+
+/**
+ * Payload de cada evento, como BroadcastListener o monta. Um handler registrado em
+ * `bindTo()` com o tipo errado não compila.
+ */
+interface RealtimeEvents {
+  [EVENT_MESSAGE]: MessagePayload;
+  [EVENT_MESSAGE_CHANGED]: MessagePayload;
+  [EVENT_MESSAGE_PURGED]: MessagePurgedPayload;
+  [EVENT_REACTION]: ReactionPayload;
+  [EVENT_THREAD]: ThreadPayload;
+  [EVENT_CHANNEL]: ChannelPayload;
+  [EVENT_MEMBERSHIP]: MembershipPayload;
+  [EVENT_MESSAGES_MOVED]: MessagesMovedPayload;
+  [EVENT_FLAGS]: FlagsPayload | undefined;
+  [EVENT_RANKS]: RanksPayload;
+  [EVENT_TYPING]: TypingPayload;
+  [EVENT_PONG]: unknown;
+}
+
 /** Liga os handlers num canal Pusher. Idempotente. */
-function bindTo(channel: any): void {
+function bindTo(channel: PusherChannel | null | undefined): void {
   if (bound || !channel?.bind) return;
 
   // Envolvido aqui em vez de cada handler marcar a flag: `delivered` vale para
   // qualquer evento, e um handler novo seria um buraco silencioso na prova.
-  const on = (event: string, handler: (data: any) => void) =>
-    channel.bind(event, (data: any) => {
+  // O payload vem do servidor sem validação: o tipo descreve o contrato com
+  // BroadcastListener, não uma checagem em tempo de execução.
+  const on = <K extends keyof RealtimeEvents>(event: K, handler: (data: RealtimeEvents[K]) => void) =>
+    channel.bind(event, (data: unknown) => {
       if (!delivered) {
         delivered = true;
         // A contagem em andamento foi agendada no ritmo não comprovado; reinicia no ritmo
@@ -103,20 +149,20 @@ function bindTo(channel: any): void {
         onConnectionChange();
       }
 
-      handler(data);
+      handler(data as RealtimeEvents[K]);
     });
 
-  on(EVENT_MESSAGE, (data: MessagePayload) => onMessage(data));
-  on(EVENT_MESSAGE_CHANGED, (data: MessagePayload) => onMessageChanged(data));
-  on(EVENT_MESSAGE_PURGED, (data: any) => onMessagePurged(data));
-  on(EVENT_REACTION, (data: any) => onReaction(data));
-  on(EVENT_THREAD, (data: any) => onThread(data));
-  on(EVENT_CHANNEL, (data: any) => onChannel(data));
-  on(EVENT_MEMBERSHIP, (data: any) => onMembership(data));
-  on(EVENT_MESSAGES_MOVED, (data: any) => onMessagesMoved(data));
-  on(EVENT_FLAGS, (data: FlagsPayload) => onFlags(data));
-  on(EVENT_RANKS, (data: any) => onRanks(data));
-  on(EVENT_TYPING, (data: any) => onTyping(data));
+  on(EVENT_MESSAGE, onMessage);
+  on(EVENT_MESSAGE_CHANGED, onMessageChanged);
+  on(EVENT_MESSAGE_PURGED, onMessagePurged);
+  on(EVENT_REACTION, onReaction);
+  on(EVENT_THREAD, onThread);
+  on(EVENT_CHANNEL, onChannel);
+  on(EVENT_MEMBERSHIP, onMembership);
+  on(EVENT_MESSAGES_MOVED, onMessagesMoved);
+  on(EVENT_FLAGS, onFlags);
+  on(EVENT_RANKS, onRanks);
+  on(EVENT_TYPING, onTyping);
   // Não carrega nada: chegar já é a prova que `on()` registra.
   on(EVENT_PONG, () => m.redraw());
 
@@ -170,7 +216,7 @@ export function setConnectionHandlers(handlers: { reconnect: () => void; change:
 function watchConnection(): void {
   if (watching) return;
 
-  const connection = (app as any).websocket?.connection;
+  const connection = realtimeApp().websocket?.connection;
 
   if (!connection?.bind) return;
 
@@ -208,9 +254,9 @@ export function realtimeLive(): boolean {
  * `addChunkModule` é `undefined` até o chunk rodar, e os handlers nunca seriam
  * ligados. `subscribe()` pode repetir: o Pusher devolve a inscrição existente.
  */
-function userChannel(): any | null {
-  const ws = (app as any).websocket;
-  const channels = (app as any).websocket_channels;
+function userChannel(): PusherChannel | null {
+  const ws = realtimeApp().websocket;
+  const channels = realtimeApp().websocket_channels;
 
   if (channels?.user) return channels.user;
 
@@ -283,11 +329,11 @@ export function bindRealtime(): boolean {
 function bindViaRealtimeState(): boolean {
   try {
     const state = flarum.reg.get('flarum-realtime', 'forum/RealtimeState') as
-      { onUserChannelReady?: (cb: (channel: any) => void) => void } | undefined;
+      { onUserChannelReady?: (cb: (channel: PusherChannel) => void) => void } | undefined;
 
     if (typeof state?.onUserChannelReady !== 'function') return false;
 
-    state.onUserChannelReady((channel: any) => bindTo(channel));
+    state.onUserChannelReady((channel) => bindTo(channel));
 
     return true;
   } catch {
@@ -588,7 +634,13 @@ export function refreshMessageCapabilities(id: number): void {
  * Remove uma mensagem purgada. Handler próprio porque não sobra linha: a exclusão
  * comum vira lápide e mantém o lugar, e a purga remove a lápide.
  */
-function onMessagePurged(data: { id: number; channelId: number; threadId: number | null }): void {
+interface MessagePurgedPayload {
+  id: number;
+  channelId: number;
+  threadId: number | null;
+}
+
+function onMessagePurged(data: MessagePurgedPayload): void {
   chatState.removeMessage(data.channelId, data.id);
 
   // O painel do tópico usa outro stream, por id de tópico; a purga sai de lá também.
@@ -609,7 +661,14 @@ function onMessagePurged(data: { id: number; channelId: number; threadId: number
   m.redraw();
 }
 
-function onReaction(data: { messageId: number; emoji: string; userId: number; added: boolean }): void {
+interface ReactionPayload {
+  messageId: number;
+  emoji: string;
+  userId: number;
+  added: boolean;
+}
+
+function onReaction(data: ReactionPayload): void {
   const message = app.store.getById('chat-messages', String(data.messageId)) as Message | undefined;
 
   if (!message) return;
@@ -638,14 +697,16 @@ function onReaction(data: { messageId: number; emoji: string; userId: number; ad
  * `originalMessageId` vem do payload porque a faixa "N respostas" é desenhada pela
  * relação `thread` da mensagem, e o payload da mensagem só traz `threadId`.
  */
-function onThread(data: {
+interface ThreadPayload {
   threadId: number;
   channelId: number;
   originalMessageId: number | null;
   repliesCount: number;
   lastMessageId: number | null;
   title: string | null;
-}): void {
+}
+
+function onThread(data: ThreadPayload): void {
   const thread = app.store.pushPayload({
     data: {
       type: 'chat-threads',
@@ -884,7 +945,12 @@ function onMembership(data: MembershipPayload): void {
  * para o registro do canal, de onde as linhas de autor leem os ranks. Canal não
  * carregado não tem o que atualizar; as mensagens dele trazem os próprios ranks.
  */
-function onRanks(data: { channelId: number; rankBook: RankBook }): void {
+interface RanksPayload {
+  channelId: number;
+  rankBook: RankBook;
+}
+
+function onRanks(data: RanksPayload): void {
   const channel = app.store.getById<Channel>('chat-channels', String(data.channelId));
 
   if (!channel || !data.rankBook) return;
@@ -1022,11 +1088,11 @@ function onFlags(data?: FlagsPayload): void {
     flagsTimer = null;
 
     app
-      .request<any>({
+      .request<{ data?: { attributes?: { chatOpenFlagsCount?: unknown } } }>({
         method: 'GET',
         url: app.forum.attribute('apiUrl'),
         errorHandler: ignoreNoLongerVisible,
-      } as any)
+      })
       .then((payload) => {
         const count = payload?.data?.attributes?.chatOpenFlagsCount;
 
@@ -1101,7 +1167,15 @@ function refreshCapabilities(channelId: number): void {
     });
 }
 
-function onTyping(data: { channelId: number; userId: number; username: string; typing: boolean; expiresIn: number }): void {
+interface TypingPayload {
+  channelId: number;
+  userId: number;
+  username: string;
+  typing: boolean;
+  expiresIn: number;
+}
+
+function onTyping(data: TypingPayload): void {
   chatState.noteTyping(data.channelId, data.userId, data.username, data.typing, data.expiresIn);
   m.redraw();
 }
