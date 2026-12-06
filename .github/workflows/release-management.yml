@@ -68,7 +68,7 @@ jobs:
       - name: Configurar Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
         with:
-          node-version: 20
+          node-version: 24
           cache: 'npm'
           cache-dependency-path: js/package-lock.json
 
@@ -136,6 +136,36 @@ jobs:
             echo "version=${VERSION}"
             echo "tag=${TAG}"
             echo "bump=${BUMP}"
+          } >> "$GITHUB_OUTPUT"
+
+      # O frontend.yml só commita o js/dist na main DEPOIS do merge, então o
+      # commit de merge costuma levar o js/dist velho do branch do PR. A tag
+      # aponta para um commit filho do merge com o js/dist deste build: o zip
+      # que o Composer baixa e a atestação abaixo cobrem os mesmos arquivos.
+      # O commit vai por um branch temporário (a API de release precisa do
+      # objeto no servidor) e não toca a main, para não disputar o push com o
+      # frontend.yml.
+      - name: Commit do release com o js/dist deste build
+        id: dist
+        env:
+          BASE_SHA: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if [ -z "$(git status --porcelain -- js/dist)" ]; then
+            echo "O js/dist do commit já é o deste build."
+            echo "sha=${BASE_SHA}" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git status --short -- js/dist
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A -- js/dist
+          git commit -q -m "chore(release): js/dist de produção para ${TAG}"
+          git push origin "HEAD:refs/heads/release-build/${TAG}"
+          {
+            echo "sha=$(git rev-parse HEAD)"
+            echo "branch=release-build/${TAG}"
           } >> "$GITHUB_OUTPUT"
 
       # Só pede `php flarum migrate` quando a release traz migração nova desde a
@@ -230,9 +260,9 @@ jobs:
           version: ${{ steps.version.outputs.version }}
           tag: ${{ steps.version.outputs.tag }}
           name: ${{ steps.version.outputs.tag }}
-          # Aponta a tag/release para o commit de merge real (não para o
-          # merge simulado do evento pull_request).
-          commitish: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
+          # O commit de merge real (não o merge simulado do evento
+          # pull_request), mais o js/dist deste build quando ele mudou.
+          commitish: ${{ steps.dist.outputs.sha }}
           # "Como atualizar" (com `php flarum migrate` só quando há migração
           # nova) e as notas em inglês, montados nos passos anteriores.
           footer: ${{ steps.notes_en.outputs.footer }}
@@ -301,6 +331,13 @@ jobs:
             jq '.' /tmp/flarum_response.json
             exit 1
           fi
+
+      # A tag já segura o commit; o branch temporário não é mais necessário.
+      - name: Apagar o branch temporário do build
+        if: always() && steps.dist.outputs.branch != ''
+        env:
+          BRANCH: ${{ steps.dist.outputs.branch }}
+        run: git push origin --delete "$BRANCH" || echo "::warning::Não apagou $BRANCH; apague à mão."
 
       - name: Log de Status
         if: always()

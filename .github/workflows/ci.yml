@@ -1,10 +1,10 @@
 name: CI
 
 # Mesmo CI do tema Canela, ajustado ao Chat: PHP (testes unitários, lint,
-# PHPStan, auditoria) numa matriz de versões e do flarum/core, auditoria do
-# npm, typings publicadas e paridade das traduções. Os testes de integração
-# (MySQL, MariaDB, PostgreSQL e SQLite) ficam no backend.yml, o workflow do
-# core/FoF.
+# auditoria) numa matriz de versões e do flarum/core, auditoria do npm,
+# typings publicadas e paridade das traduções. Os testes de integração
+# (MySQL, MariaDB, PostgreSQL e SQLite) e o PHPStan ficam no backend.yml, o
+# workflow do core/FoF.
 on:
   push:
     branches:
@@ -119,11 +119,8 @@ jobs:
       - name: composer audit
         run: composer audit --no-dev --format=plain
 
-      # PHPStan nível 6 com a extensão do Flarum (flarum/phpstan), sem
-      # baseline: o mesmo padrão do core e da FoF.
-      - name: PHPStan
-        if: matrix.php == '8.3' && matrix.flarum-core == '^2.0.0'
-        run: composer analyse:phpstan
+      # O PHPStan roda uma vez só, no backend.yml (enable_phpstan do
+      # workflow do core), como na FoF.
 
   # Formatação, tipos e build ficam no frontend.yml (o workflow do core);
   # aqui a auditoria das dependências JS e as typings publicadas.
@@ -144,7 +141,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
         with:
-          node-version: 20
+          node-version: 24
           cache: 'npm'
           cache-dependency-path: js/package-lock.json
 
@@ -161,9 +158,11 @@ jobs:
 
   # js/dist-typings vai junto com o pacote para outras extensões importarem
   # `ext:ramon/chat/...` com tipos. O token aqui é só leitura, então o job
-  # regenera e falha se o commit divergir do código-fonte.
+  # regenera e falha se o commit divergir do código-fonte. O mesmo job confere
+  # a paridade das traduções, que também precisa do vendor/: assim o
+  # `composer update` roda uma vez, não duas.
   typings:
-    name: Typings publicadas
+    name: Typings publicadas e traduções
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -176,14 +175,16 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
-      - name: Setup PHP (typings do core)
+      - name: Setup PHP (typings do core e PHPUnit)
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962  # v2
         with:
           php-version: '8.3'
+          extensions: dom, mbstring
           coverage: none
           tools: composer:v2
 
       - name: Resolver dependências (composer update)
+        id: composer
         run: |
           backoff=(15 30 60 120)
           for i in 0 1 2 3 4; do
@@ -198,7 +199,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
         with:
-          node-version: 20
+          node-version: 24
           cache: 'npm'
           cache-dependency-path: js/package-lock.json
 
@@ -216,42 +217,10 @@ jobs:
             exit 1
           fi
 
-  # Paridade das traduções (en ↔ pt-BR): não depende da versão do PHP/core.
-  locale:
-    name: Paridade das traduções
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - name: Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c  # v2.23.0
-        with:
-          egress-policy: audit
-
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-
-      - name: Setup PHP
-        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962  # v2
-        with:
-          php-version: '8.3'
-          extensions: dom, mbstring
-          coverage: none
-          tools: composer:v2
-
-      - name: Resolver dependências (composer update)
-        run: |
-          backoff=(15 30 60 120)
-          for i in 0 1 2 3 4; do
-            composer update --no-interaction --no-progress --prefer-stable --no-scripts && exit 0
-            [ "$i" -eq 4 ] && break
-            echo "::warning::composer falhou (tentativa $((i+1))/5), repetindo em ${backoff[$i]}s"
-            sleep "${backoff[$i]}"
-          done
-          echo "::error::composer não resolveu as dependências em 5 tentativas. Se o log acusa 502 do repo.packagist.org, é incidente upstream: reexecute o job."
-          exit 1
-
+      # Paridade das traduções (en ↔ pt-BR): não depende da versão do PHP/core.
       - name: Chaves en ↔ pt-BR
+        # Roda mesmo se as typings falharem: são checagens independentes.
+        if: ${{ !cancelled() && steps.composer.outcome == 'success' }}
         run: vendor/bin/phpunit -c tests/phpunit.unit.xml --testsuite locale
 
   # Reprova PRs que tragam dependências com vulnerabilidade conhecida. Só em

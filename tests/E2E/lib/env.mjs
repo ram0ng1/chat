@@ -2,7 +2,9 @@
  * Shared configuration and the tiny assertion harness every E2E script uses.
  *
  * Env:
- *   CHAT_E2E_BASE   forum URL (default https://alegatest.alega.com.br)
+ *   CHAT_E2E_BASE   forum URL (required). The suites create and delete
+ *                   channels and messages, so there is no default: a run must
+ *                   name the test forum it is allowed to change.
  *   CHAT_E2E_TOKENS path to the tokens file (default tests/E2E/.tokens.json,
  *                   written by tests/E2E/mint-tokens.php)
  */
@@ -15,9 +17,15 @@ import { fileURLToPath } from "node:url";
 // in the shell that runs the suites, never by switching verification off here.
 
 export const E2E_DIR = dirname(dirname(fileURLToPath(import.meta.url)));
-export const BASE = (
-  process.env.CHAT_E2E_BASE || "https://alegatest.alega.com.br"
-).replace(/\/$/, "");
+if (!process.env.CHAT_E2E_BASE) {
+  console.error(
+    "CHAT_E2E_BASE is not set. Point it at a test forum, e.g. " +
+      "CHAT_E2E_BASE=http://localhost/flarum node tests/E2E/<suite>.mjs",
+  );
+  process.exit(2);
+}
+
+export const BASE = process.env.CHAT_E2E_BASE.replace(/\/$/, "");
 export const API = BASE + "/api";
 export const RESULTS_DIR = join(E2E_DIR, "results");
 export const SHOTS_DIR = join(E2E_DIR, "screenshots");

@@ -31,7 +31,9 @@ jobs:
     runs-on: ubuntu-latest
     # Só Dependabot. NÃO faz checkout do código do PR (pull_request_target roda
     # no contexto do base) — nenhum código não-confiável executa com o token.
-    if: github.actor == 'dependabot[bot]'
+    # Filtra pelo autor do PR, não por `github.actor`: o actor é quem disparou
+    # o evento (alguém que reabre ou sincroniza o PR também vira actor).
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
     permissions:
       contents: write
       pull-requests: write

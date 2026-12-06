@@ -37,6 +37,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - For extension developers: `chat_messages.system_data` stores `userId`/`actorId` instead of `username`/`actor`. The API and realtime payloads still carry `username`/`actor`, resolved when the message is shown (`Ramon\Chat\Service\SystemDataPresenter`).
 - Code scanning cleanup after the Psalm 7 upgrade: the upload `ETag` check uses a constant-time comparison, the webhook rate-limit key hashes the IP with SHA-256 instead of SHA-1, and methods that override a parent or interface method carry `#[\Override]`. The Psalm taint report now uploads only real findings, and CodeQL skips the E2E harness and the CI release scripts.
 - The security workflow drops findings suppressed with `nosemgrep` from the Semgrep SARIF before uploading it. Code scanning ignores the suppression mark, so a reviewed false positive stayed open as an alert.
+- CI cleanup. Release tags now point at a commit that carries the `js/dist` built by the release job, so the Composer archive and the build provenance attestation cover the same files. The branch sync no longer pushes into branches of pull requests opened by other people, and Dependabot auto-merge checks the pull request's author instead of whoever triggered the event. The workflows run on Node 24, PHPStan runs once (in the backend workflow), the typings and translation checks share one `composer update`, CodeQL failures fail the job, the Semgrep image is pinned by digest, and every workflow starts from `permissions: {}`.
+- The E2E suites require `CHAT_E2E_BASE` and refuse to start without it, instead of defaulting to a live forum.
 
 ## [0.4.1] - 2026-11-02
 

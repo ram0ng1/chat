@@ -18,8 +18,9 @@ Edge for the browser suite. PHP 8.4+ is needed once, to mint tokens.
 php workbench/chat/tests/E2E/mint-tokens.php
 ```
 
-The forum URL defaults to `https://alegatest.alega.com.br`; set `CHAT_E2E_BASE`
-to point elsewhere. The websocket settings are read from the forum document.
+`CHAT_E2E_BASE` is required and must point at a test forum: the suites create
+and delete data, so they refuse to start without it. The websocket settings are
+read from the forum document.
 Certificates are verified normally; for a forum on a private CA, set
 `NODE_EXTRA_CA_CERTS` to the CA file in the shell before running.
 
