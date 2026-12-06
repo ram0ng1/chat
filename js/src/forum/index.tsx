@@ -305,9 +305,12 @@ app.initializers.add('ramon-chat', () => {
 // ── "Chat" no perfil e no dropdown de controles do usuário ──
 // Mesmo ponto que o flarum/messages usa para "Enviar mensagem".
 //
-// Nomeado em vez de inline: `@ts-ignore` só vale para a próxima linha, e o
-// formatter quebraria a chamada longa em várias. A tipagem publicada do
-// UserControls perde o parâmetro `user`, embora ele seja passado em runtime.
+// A tipagem publicada do UserControls perde o parâmetro `user`, embora ele seja
+// passado em runtime; `UserControlsShape` descreve a assinatura real.
+type UserControlsShape = {
+  userControls(user: User, context: unknown): ItemList<Mithril.Children>;
+};
+
 const addChatToUserControls = (items: ItemList<Mithril.Children>, user: User) => {
   if (!canUseChat()) return;
   if (!app.forum.attribute<boolean>('canStartChatDirect')) return;
@@ -340,8 +343,7 @@ const addChatToUserControls = (items: ItemList<Mithril.Children>, user: User) =>
 app.initializers.add(
   'ramon-chat-user-controls',
   () => {
-    // @ts-ignore
-    extend(UserControls, 'userControls', addChatToUserControls);
+    extend(UserControls as unknown as UserControlsShape, 'userControls', addChatToUserControls);
   },
   -100
 );

@@ -44,8 +44,12 @@ const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
  *
  * Limitado por profundidade, não por tipo, para pegar relações novas sozinho. Três
  * níveis alcançam `replyTo.user.groups`, o mais fundo que a lista de mensagens inclui.
+ *
+ * `keep` filtra os recursos incluídos: um recusado fica fora do documento e as
+ * relações dele não são seguidas. A linkage no recurso de origem continua, e o
+ * store só não acha o relacionado até o servidor responder.
  */
-export function serialize(models: Model[], depth = 3): Document {
+export function serialize(models: Model[], depth = 3, keep: (resource: unknown) => boolean = () => true): Document {
   const included: unknown[] = [];
   const seen = new Set<string>();
 
@@ -78,6 +82,9 @@ export function serialize(models: Model[], depth = 3): Document {
         if (!related) continue;
 
         seen.add(key);
+
+        if (!keep(related.data)) continue;
+
         included.push(related.data);
         visit(related.data, level - 1);
       }

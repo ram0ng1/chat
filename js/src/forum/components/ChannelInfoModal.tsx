@@ -13,6 +13,7 @@ import userLink from '../utils/userLink';
 
 import type Channel from '../../common/models/Channel';
 import { NotificationLevel } from '../../common/models/Channel';
+import { ownAlert } from '../../common/utils/ownAlert';
 import type { OwnershipTransferState } from '../../common/models/Channel';
 import chatState from '../state/chat';
 import { isOnline } from '../utils/presence';
@@ -431,6 +432,7 @@ export default class ChannelInfoModal extends Modal<ChannelInfoModalAttrs> {
         method: 'POST',
         url: `${app.forum.attribute('apiUrl')}/chat-channels/${this.attrs.channel.id()}/invites/cancel`,
         body: { data: { attributes: { userId: Number(user.id()) } } },
+        ...ownAlert,
       });
 
       if (payload?.data) app.store.pushPayload(payload);
@@ -852,6 +854,7 @@ export default class ChannelInfoModal extends Modal<ChannelInfoModalAttrs> {
         method: 'POST',
         url: `${app.forum.attribute('apiUrl')}/chat-channels/${this.attrs.channel.id()}/moderators${moderator ? '' : '/remove'}`,
         body: { data: { attributes: { userId: Number(user.id()) } } },
+        ...ownAlert,
       });
 
       if (payload?.data) app.store.pushPayload(payload);
@@ -924,6 +927,7 @@ export default class ChannelInfoModal extends Modal<ChannelInfoModalAttrs> {
         method: 'POST',
         url: `${app.forum.attribute('apiUrl')}/chat-channels/${this.attrs.channel.id()}/members/remove`,
         body: { data: { attributes: { userId: Number(user.id()) } } },
+        ...ownAlert,
       });
 
       if (payload?.data) app.store.pushPayload(payload);
@@ -1017,6 +1021,7 @@ export default class ChannelInfoModal extends Modal<ChannelInfoModalAttrs> {
             },
           },
         },
+        ...ownAlert,
       });
     } catch {
       app.alerts.show({ type: 'error' }, app.translator.trans('ramon-chat.forum.info.save_failed'));
@@ -1077,7 +1082,7 @@ export default class ChannelInfoModal extends Modal<ChannelInfoModalAttrs> {
     this.working = true;
 
     try {
-      await this.attrs.channel.delete();
+      await this.attrs.channel.delete({}, ownAlert);
 
       chatState.channels = chatState.channels.filter((c) => c.id() !== this.attrs.channel.id());
 
@@ -1109,6 +1114,7 @@ export default class ChannelInfoModal extends Modal<ChannelInfoModalAttrs> {
         method: 'POST',
         url: `${app.forum.attribute('apiUrl')}${path}`,
         body: { data: { attributes } },
+        ...ownAlert,
       });
 
       if (payload?.data) app.store.pushPayload(payload);

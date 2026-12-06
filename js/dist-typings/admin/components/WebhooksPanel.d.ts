@@ -1,12 +1,13 @@
 import Component from 'flarum/common/Component';
 import type { ComponentAttrs } from 'flarum/common/Component';
 import type Mithril from 'mithril';
+import { ownAlert } from '../../common/utils/ownAlert';
 interface WebhookModel {
     id(): string;
     attribute<T = unknown>(name: string): T;
     pushAttributes(attrs: Record<string, unknown>): void;
-    save(attrs: Record<string, unknown>): Promise<unknown>;
-    delete(): Promise<unknown>;
+    save(attrs: Record<string, unknown>, options?: typeof ownAlert): Promise<unknown>;
+    delete(body?: Record<string, unknown>, options?: typeof ownAlert): Promise<unknown>;
 }
 /**
  * Administração dos webhooks de entrada. A API só devolve a chave secreta da

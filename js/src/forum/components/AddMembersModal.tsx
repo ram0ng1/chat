@@ -10,6 +10,7 @@ import type User from 'flarum/common/models/User';
 import type Mithril from 'mithril';
 
 import type Channel from '../../common/models/Channel';
+import { ownAlert } from '../../common/utils/ownAlert';
 import { isOnline } from '../utils/presence';
 
 /** Limite por chamada; espelha ChannelResource::addMembers. */
@@ -425,10 +426,15 @@ export default class AddMembersModal<A extends UserPickerAttrs = AddMembersModal
 
     this.timer = window.setTimeout(() => {
       app.store
-        .find<User[]>('users', {
-          filter: { q: value.trim() },
-          page: { limit: 10 },
-        })
+        .find<User[]>(
+          'users',
+          {
+            filter: { q: value.trim() },
+            page: { limit: 10 },
+          },
+          undefined,
+          ownAlert
+        )
         .then((results) => {
           if (mine !== this.sequence) return;
 
@@ -481,6 +487,7 @@ export default class AddMembersModal<A extends UserPickerAttrs = AddMembersModal
         body: {
           data: { attributes: { userIds: chosen.map((u) => Number(u.id())) } },
         },
+        ...ownAlert,
       })
       .then((payload) => {
         if (payload?.data) app.store.pushPayload(payload);

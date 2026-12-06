@@ -11,6 +11,7 @@ import withAttr from 'flarum/common/utils/withAttr';
 import type Mithril from 'mithril';
 
 import type Channel from '../../common/models/Channel';
+import { ownAlert } from '../../common/utils/ownAlert';
 import chatState from '../state/chat';
 import afterModalClosed from '../utils/afterModalClosed';
 import EmojiPicker from './EmojiPicker';
@@ -530,6 +531,7 @@ export default class ChannelFormModal extends FormModal<ChannelFormModalAttrs> {
         url: `${app.forum.attribute('apiUrl')}/chat/channels/${channel.id()}/image`,
         serialize: (raw: any) => raw,
         body,
+        ...ownAlert,
       });
 
       channel.pushAttributes({ imageUrl: response?.data?.imageUrl ?? null });
@@ -563,6 +565,7 @@ export default class ChannelFormModal extends FormModal<ChannelFormModalAttrs> {
         // O serializer padrão transformaria o FormData em "[object FormData]".
         serialize: (raw: any) => raw,
         body,
+        ...ownAlert,
       });
 
       channel.pushAttributes({ imageUrl: response?.data?.imageUrl ?? null });
@@ -588,6 +591,7 @@ export default class ChannelFormModal extends FormModal<ChannelFormModalAttrs> {
       await app.request({
         method: 'DELETE',
         url: `${app.forum.attribute('apiUrl')}/chat/channels/${channel.id()}/image`,
+        ...ownAlert,
       });
 
       channel.pushAttributes({ imageUrl: null });
@@ -763,7 +767,7 @@ export default class ChannelFormModal extends FormModal<ChannelFormModalAttrs> {
     m.redraw();
 
     try {
-      await channel.delete();
+      await channel.delete({}, ownAlert);
 
       chatState.channels = chatState.channels.filter((c) => c.id() !== channel.id());
 
@@ -814,6 +818,7 @@ export default class ChannelFormModal extends FormModal<ChannelFormModalAttrs> {
         method: 'POST',
         url: `${app.forum.attribute('apiUrl')}${path}`,
         body: { data: { attributes } },
+        ...ownAlert,
       });
 
       if (payload?.data) app.store.pushPayload(payload);
@@ -1060,7 +1065,7 @@ export default class ChannelFormModal extends FormModal<ChannelFormModalAttrs> {
     const record = this.attrs.channel ?? app.store.createRecord<Channel>('chat-channels');
 
     record
-      .save(attributes)
+      .save(attributes, ownAlert)
       .then(async (channel) => {
         // Antes da sidebar e do `onSaved`, que leem `imageUrl()`.
         if (!editing && this.useImage() && this.pendingImage) {

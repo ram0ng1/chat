@@ -13,6 +13,7 @@ import type MessageFlag from '../../common/models/MessageFlag';
 import type ChatState from '../state/ChatState';
 import { MessageStreamSkeleton } from './Skeletons';
 import { messagePreview } from '../../common/utils/preview';
+import { ownAlert } from '../../common/utils/ownAlert';
 import { authorAvatar, authorName } from '../utils/bot';
 
 export interface FlaggedMessagesListAttrs extends ComponentAttrs {
@@ -188,14 +189,19 @@ export default class FlaggedMessagesList extends Component<FlaggedMessagesListAt
     m.redraw();
 
     try {
-      const results = (await app.store.find('chat-message-flags', {
-        // Sempre enviado: o servidor não tem default (um filtro posterior não
-        // desfaria um default do searcher). É `filter[...]` porque o Flarum 2
-        // rejeita parâmetros que não conhece.
-        filter: { resolved: this.showResolved ? '1' : '0' },
-        sort: '-createdAt',
-        page: { limit: 50 },
-      })) as unknown as MessageFlag[];
+      const results = (await app.store.find(
+        'chat-message-flags',
+        {
+          // Sempre enviado: o servidor não tem default (um filtro posterior não
+          // desfaria um default do searcher). É `filter[...]` porque o Flarum 2
+          // rejeita parâmetros que não conhece.
+          filter: { resolved: this.showResolved ? '1' : '0' },
+          sort: '-createdAt',
+          page: { limit: 50 },
+        },
+        undefined,
+        ownAlert
+      )) as unknown as MessageFlag[];
 
       this.flags = Array.isArray(results) ? results : [];
     } catch {
@@ -235,6 +241,7 @@ export default class FlaggedMessagesList extends Component<FlaggedMessagesListAt
       await app.request({
         method: 'POST',
         url: `${app.forum.attribute('apiUrl')}/chat-message-flags/${id}/resolve`,
+        ...ownAlert,
       });
 
       this.afterResolved(flag);
@@ -262,6 +269,7 @@ export default class FlaggedMessagesList extends Component<FlaggedMessagesListAt
       await app.request({
         method: 'POST',
         url: `${app.forum.attribute('apiUrl')}/chat-messages/${message.id()}/delete`,
+        ...ownAlert,
       });
 
       // Sempre remoção por moderador: o autor não acessa a fila.

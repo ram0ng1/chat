@@ -7,6 +7,7 @@ import Avatar from 'flarum/common/components/Avatar';
 import type User from 'flarum/common/models/User';
 import type Mithril from 'mithril';
 
+import { ownAlert } from '../../common/utils/ownAlert';
 import { MessagePreview } from './ChatPreview';
 
 /**
@@ -98,7 +99,7 @@ export default class BotSettings extends Component<ComponentAttrs> {
           <input
             className="FormControl"
             type="text"
-            placeholder="Bot"
+            placeholder={app.translator.trans('ramon-chat.admin.settings.bot_name_placeholder', {}, true)}
             value={this.setting('ramon-chat.bot_name')}
             oninput={(e: Event) => this.set('ramon-chat.bot_name', (e.target as HTMLInputElement).value)}
           />
@@ -214,6 +215,7 @@ export default class BotSettings extends Component<ComponentAttrs> {
         url: `${app.forum.attribute('apiUrl')}/chat/bot-avatar`,
         serialize: (raw: any) => raw,
         body,
+        ...ownAlert,
       });
 
       // O controller responde com o recurso forum, que já traz o caminho novo.
@@ -236,6 +238,7 @@ export default class BotSettings extends Component<ComponentAttrs> {
       await app.request({
         method: 'DELETE',
         url: `${app.forum.attribute('apiUrl')}/chat/bot-avatar`,
+        ...ownAlert,
       });
 
       app.data.settings['ramon-chat.bot_avatar_path'] = '';

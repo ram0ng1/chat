@@ -7,12 +7,14 @@ import Switch from 'flarum/common/components/Switch';
 import type User from 'flarum/common/models/User';
 import type Mithril from 'mithril';
 
+import { ownAlert } from '../../common/utils/ownAlert';
+
 interface WebhookModel {
   id(): string;
   attribute<T = unknown>(name: string): T;
   pushAttributes(attrs: Record<string, unknown>): void;
-  save(attrs: Record<string, unknown>): Promise<unknown>;
-  delete(): Promise<unknown>;
+  save(attrs: Record<string, unknown>, options?: typeof ownAlert): Promise<unknown>;
+  delete(body?: Record<string, unknown>, options?: typeof ownAlert): Promise<unknown>;
 }
 
 /**
@@ -211,11 +213,14 @@ export default class WebhooksPanel extends Component<ComponentAttrs> {
     this.working = true;
 
     try {
-      const webhook = (await app.store.createRecord('chat-webhooks').save({
-        name: this.draftName.trim(),
-        channelId: Number(this.draftChannel),
-        userId: this.draftAuthor ? Number(this.draftAuthor) : null,
-      })) as unknown as WebhookModel;
+      const webhook = (await app.store.createRecord('chat-webhooks').save(
+        {
+          name: this.draftName.trim(),
+          channelId: Number(this.draftChannel),
+          userId: this.draftAuthor ? Number(this.draftAuthor) : null,
+        },
+        ownAlert
+      )) as unknown as WebhookModel;
 
       this.webhooks = [webhook, ...this.webhooks];
       this.remember(webhook);
@@ -236,7 +241,7 @@ export default class WebhooksPanel extends Component<ComponentAttrs> {
     m.redraw();
 
     try {
-      await webhook.save({ active });
+      await webhook.save({ active }, ownAlert);
     } catch {
       webhook.pushAttributes({ active: !active });
       app.alerts.show({ type: 'error' }, app.translator.trans('ramon-chat.admin.webhooks.failed'));
@@ -253,7 +258,7 @@ export default class WebhooksPanel extends Component<ComponentAttrs> {
     m.redraw();
 
     try {
-      await webhook.save({ userId });
+      await webhook.save({ userId }, ownAlert);
     } catch (e: any) {
       webhook.pushAttributes({ userId: previous });
       app.alerts.show({ type: 'error' }, e?.response?.errors?.[0]?.detail ?? app.translator.trans('ramon-chat.admin.webhooks.failed'));
@@ -270,6 +275,7 @@ export default class WebhooksPanel extends Component<ComponentAttrs> {
         method: 'POST',
         url: `${app.forum.attribute('apiUrl')}/chat-webhooks/${webhook.id()}/rotate`,
         body: { data: { attributes: {} } },
+        ...ownAlert,
       });
 
       app.store.pushPayload(payload);
@@ -290,7 +296,7 @@ export default class WebhooksPanel extends Component<ComponentAttrs> {
     if (!confirm(app.translator.trans('ramon-chat.admin.webhooks.delete_confirm', {}, true))) return;
 
     try {
-      await webhook.delete();
+      await webhook.delete({}, ownAlert);
 
       this.webhooks = this.webhooks.filter((row) => row.id() !== webhook.id());
     } catch {

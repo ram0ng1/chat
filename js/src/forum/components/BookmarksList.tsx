@@ -9,6 +9,7 @@ import type Message from '../../common/models/Message';
 import type ChatState from '../state/ChatState';
 import { MessageStreamSkeleton } from './Skeletons';
 import { messagePreview } from '../../common/utils/preview';
+import { ownAlert } from '../../common/utils/ownAlert';
 import { authorAvatar, authorName } from '../utils/bot';
 import iconLabel from '../utils/iconLabel';
 
@@ -136,6 +137,7 @@ export default class BookmarksList extends Component<BookmarksListAttrs> {
         method: 'POST',
         url: `${app.forum.attribute('apiUrl')}/chat-messages/${id}/bookmark`,
         body: { data: { attributes: {} } },
+        ...ownAlert,
       });
 
       // O endpoint alterna; sucesso significa que deixou de estar salva.

@@ -9,6 +9,7 @@ import type Mithril from 'mithril';
 
 import type Channel from '../../common/models/Channel';
 import type { RankBook, RankEntry } from '../../common/models/Channel';
+import { ownAlert } from '../../common/utils/ownAlert';
 import { adoptChannelPayload, invitationErrorText } from '../utils/invitations';
 import iconLabel from '../utils/iconLabel';
 import { rankName, rankNameAttrs, rankTag, validIcon } from '../utils/ranks';
@@ -29,7 +30,7 @@ export async function rankRequest(channelId: number | string, path: RankPath, at
     method: 'POST',
     url: `${app.forum.attribute('apiUrl')}/chat-channels/${channelId}/ranks${path}`,
     body: { data: { attributes } },
-    errorHandler: () => undefined,
+    ...ownAlert,
   });
 
   return adoptChannelPayload(payload);
@@ -124,7 +125,7 @@ export default class ChannelRanksTab extends Component<ChannelRanksTabAttrs> {
     this.loading = true;
 
     try {
-      await app.store.find('chat-channels', String(this.attrs.channel.id()));
+      await app.store.find('chat-channels', String(this.attrs.channel.id()), {}, ownAlert);
     } catch {
       app.alerts.show({ type: 'error' }, app.translator.trans('ramon-chat.forum.ranks.save_failed'));
     } finally {

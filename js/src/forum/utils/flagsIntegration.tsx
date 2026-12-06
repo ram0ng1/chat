@@ -17,30 +17,21 @@ import { authorName } from './bot';
  * Sem o flarum/flags nada disto roda; a fila própria em /chat/flags não depende dele.
  */
 
-/** Carregado uma vez por página e mantido entre redesenhos. */
+/**
+ * Carregado ao abrir a lista e mantido entre redesenhos. `loaded` volta a false
+ * quando a lista sai da tela, para a próxima abertura buscar de novo.
+ */
 let reports: MessageFlag[] = [];
 let loaded = false;
 let loading = false;
 
 /**
- * Resolve um módulo de outra extensão sem importá-lo. Um `import` direto seria
- * dependência obrigatória e quebraria o bundle sem o flarum/flags; `checkModule`
- * só responde false.
+ * Caminhos no registro de módulos. Por string, e não `import`: um import direto
+ * tornaria o flarum/flags obrigatório. O core aplica a extensão quando o módulo
+ * carrega, mesmo que seja lazy, e nunca a aplica sem o flarum/flags.
  */
-function moduleOf(path: string): any {
-  const registry = (window as any)?.flarum?.reg;
-
-  if (!registry) return null;
-
-  try {
-    const found = typeof registry.checkModule === 'function' ? registry.checkModule('flarum-flags', path) : registry.get?.('flarum-flags', path);
-
-    // O registro devolve o namespace do módulo; o componente é o export padrão.
-    return found ? (found.default ?? found) : null;
-  } catch {
-    return null;
-  }
-}
+const FLAG_LIST = 'ext:flarum/flags/forum/components/FlagList';
+const FLAGS_DROPDOWN = 'ext:flarum/flags/forum/components/FlagsDropdown';
 
 function load(): void {
   if (loaded || loading) return;
@@ -102,19 +93,20 @@ function row(report: MessageFlag): Mithril.Children {
 }
 
 export default function bindFlagsIntegration(): void {
-  const FlagList = moduleOf('forum/components/FlagList');
-  const FlagsDropdown = moduleOf('forum/components/FlagsDropdown');
-
-  if (!FlagList?.prototype) return;
-
   // Busca ao montar a lista, não no boot: quem nunca abre o dropdown não paga o request.
-  extend(FlagList.prototype, 'oninit', function () {
+  extend(FLAG_LIST, 'oninit', function () {
     if (app.forum.attribute<boolean>('canModerateChat')) load();
+  });
+
+  // Ao fechar, a próxima abertura busca de novo: denúncias resolvidas somem e as
+  // novas aparecem sem recarregar a página.
+  extend(FLAG_LIST, 'onremove', function () {
+    if (!loading) loaded = false;
   });
 
   // `override`, não `extend`: extend() descarta o retorno do callback, e
   // `content()` devolve um array novo ou null.
-  override(FlagList.prototype, 'content', function (this: any, original: Function, state: any) {
+  override(FLAG_LIST, 'content', function (this: any, original: Function, state: any) {
     const vdom = original(state);
 
     if (!app.forum.attribute<boolean>('canModerateChat')) return vdom;
@@ -130,12 +122,10 @@ export default function bindFlagsIntegration(): void {
 
   // O badge do header conta os dois, para acender só com denúncias do chat. É um
   // número, então `extend` não o alcança.
-  if (FlagsDropdown?.prototype) {
-    override(FlagsDropdown.prototype, 'getUnreadCount', function (this: any, original: Function) {
-      const own = Number(original() ?? 0);
-      const chat = Number(app.forum.attribute<number>('chatOpenFlagsCount') ?? 0);
+  override(FLAGS_DROPDOWN, 'getUnreadCount', function (this: any, original: Function) {
+    const own = Number(original() ?? 0);
+    const chat = Number(app.forum.attribute<number>('chatOpenFlagsCount') ?? 0);
 
-      return own + chat;
-    });
-  }
+    return own + chat;
+  });
 }

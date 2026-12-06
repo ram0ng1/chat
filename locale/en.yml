@@ -192,6 +192,7 @@ ramon-chat:
       unarchive: Unarchive
       no_messages: No messages yet. Say something.
       scroll_to_latest: Jump to the latest message
+      new_message_announcement: "{username}: {message}"
       members: "{count, plural, one {# member} other {# members}}"
       everyone: Open to everyone
       view_info: Channel details
@@ -749,6 +750,7 @@ ramon-chat:
       show_icon_label: Show the chat icon
       bot_name_label: Bot name
       bot_name_help: The author shown on messages the chat sends itself, such as new-discussion announcements.
+      bot_name_placeholder: Bot
       bot_avatar_label: Bot avatar
       bot_avatar_help: A URL to the bot's picture. Left empty, its initial is shown instead.
       show_icon_help: Turn off to show only the name.

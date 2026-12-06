@@ -6,6 +6,7 @@ import Dropdown from 'flarum/common/components/Dropdown';
 import type Mithril from 'mithril';
 
 import type Channel from '../../common/models/Channel';
+import { ownAlert } from '../../common/utils/ownAlert';
 import type ChatState from '../state/ChatState';
 
 export interface ChatSelectionBarAttrs extends ComponentAttrs {
@@ -110,6 +111,7 @@ export default class ChatSelectionBar extends Component<ChatSelectionBarAttrs> {
             attributes: { messageIds: [...this.attrs.state.selected], format },
           },
         },
+        ...ownAlert,
       });
 
       const attributes = payload.data.attributes;
@@ -185,6 +187,7 @@ export default class ChatSelectionBar extends Component<ChatSelectionBarAttrs> {
             attributes: { messageIds: ids, channelId: Number(target) },
           },
         },
+        ...ownAlert,
       });
 
       // Saíram do canal; remove da janela sem recarregar a página toda.

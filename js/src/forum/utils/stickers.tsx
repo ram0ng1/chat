@@ -2,6 +2,7 @@ import app from 'flarum/forum/app';
 import type Mithril from 'mithril';
 
 import { loadStickerPicker } from './lazy';
+import { registryModule } from './registry';
 
 /**
  * Integração opcional com ramon/stickers. Nada é importado da extensão: o chat lê
@@ -89,10 +90,6 @@ export function close(): void {
  * ignorá-los. Esses dois módulos, ao contrário do picker, registram no boot.
  */
 export function playOnHover(node: HTMLElement): void {
-  const registry = (window as any)?.flarum?.reg;
-
-  if (!registry) return;
-
   const renderers: Array<[string, string]> = [
     ['common/utils/renderLottie', 'initLottieInRoot'],
     ['common/utils/renderTgs', 'initTgsInRoot'],
@@ -100,9 +97,7 @@ export function playOnHover(node: HTMLElement): void {
 
   for (const [path, fn] of renderers) {
     try {
-      const module = typeof registry.checkModule === 'function' ? registry.checkModule(EXTENSION, path) : registry.get?.(EXTENSION, path);
-
-      module?.[fn]?.(node, { hoverPlay: true });
+      registryModule(EXTENSION, path)?.[fn]?.(node, { hoverPlay: true });
     } catch {
       // Renderer ausente ou alterado não deve quebrar o painel; o sticker fica no
       // primeiro frame.

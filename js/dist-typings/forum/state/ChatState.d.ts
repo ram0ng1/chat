@@ -216,6 +216,10 @@ export default class ChatState {
      * servidor confirmou: um stream velho é do snapshot anterior.
      */
     flushSnapshot(): void;
+    /** Canal privado ou conversa direta; desconhecido conta como sensível. */
+    protected isSensitiveChannel(channelId: number): boolean;
+    /** Recurso JSON:API de mensagem que pertence a um canal sensível. */
+    protected isSensitiveMessage(resource: unknown): boolean;
     /** Apaga o snapshot de todas as contas; ver utils/snapshot. */
     purgeSnapshots(): void;
     /**

@@ -4,6 +4,7 @@ import type Channel from '../../common/models/Channel';
 import type Message from '../../common/models/Message';
 import type Thread from '../../common/models/Thread';
 import type Upload from '../../common/models/Upload';
+import { ownAlert } from '../../common/utils/ownAlert';
 import { purgeSnapshots, readSnapshot, serialize, writeSnapshot, type Document, signedOutSince } from '../utils/snapshot';
 
 /** Janela de mensagens carregada de um canal e o estado de paginação. */
@@ -503,7 +504,14 @@ export default class ChatState {
       const streams: Record<string, Document> = {};
       const pinned: Record<string, Document> = {};
 
+      // Mensagens de canal privado e conversa direta não vão para o disco: o
+      // localStorage dura até 7 dias e não é cifrado. Esses canais pintam a lista
+      // pelo snapshot, mas o histórico e a última mensagem vêm do servidor.
+      const keep = (resource: unknown) => !this.isSensitiveMessage(resource);
+
       for (const channelId of this.recentChannelIds) {
+        if (this.isSensitiveChannel(channelId)) continue;
+
         const stream = this.streams[channelId];
 
         if (stream?.loadedInitial && !stream.loading && !stream.stale) {
@@ -524,13 +532,29 @@ export default class ChatState {
       writeSnapshot(userId, {
         version: 1,
         savedAt: Date.now(),
-        channels: serialize(this.channels),
+        channels: serialize(this.channels, 3, keep),
         streams,
         pinned,
       });
     } catch {
       // Não fatal: a próxima visita carrega normalmente.
     }
+  }
+
+  /** Canal privado ou conversa direta; desconhecido conta como sensível. */
+  protected isSensitiveChannel(channelId: number): boolean {
+    const channel = this.channel(channelId);
+
+    return !channel || channel.isDirect() || !!channel.isPrivate();
+  }
+
+  /** Recurso JSON:API de mensagem que pertence a um canal sensível. */
+  protected isSensitiveMessage(resource: unknown): boolean {
+    const data = resource as { type?: string; attributes?: { channelId?: unknown } } | null;
+
+    if (data?.type !== 'chat-messages') return false;
+
+    return this.isSensitiveChannel(Number(data.attributes?.channelId));
   }
 
   /** Apaga o snapshot de todas as contas; ver utils/snapshot. */
@@ -1424,6 +1448,8 @@ export default class ChatState {
       const payload = await app.request<{ data: any; included?: any[] }>({
         method: 'POST',
         url: `${app.forum.attribute('apiUrl')}/chat-messages`,
+        // O composer mostra o motivo da recusa e devolve o texto ao campo.
+        ...ownAlert,
         body: {
           data: {
             type: 'chat-messages',

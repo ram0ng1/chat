@@ -1,6 +1,8 @@
 import type Mithril from 'mithril';
 import type User from 'flarum/common/models/User';
 
+import { registryDefault } from './registry';
+
 /**
  * Componentes de extensões irmãs, resolvidos em runtime. Um `import` estático de
  * `ext:ramon-verified/…` tornaria a extensão obrigatória e quebraria o boot do
@@ -9,23 +11,7 @@ import type User from 'flarum/common/models/User';
  * @see utils/stickers.tsx — mesma abordagem para ramon/stickers.
  */
 
-function fromRegistry(extension: string, path: string): any {
-  const registry = (window as any)?.flarum?.reg;
-
-  if (!registry) return null;
-
-  try {
-    // `checkModule`, não `get`: `get` loga "No module found" a cada falha e lança
-    // com `flarum.debug` ligado.
-    const module = typeof registry.checkModule === 'function' ? registry.checkModule(extension, path) : registry.get?.(extension, path);
-
-    if (!module) return null;
-
-    return module.default ?? module ?? null;
-  } catch {
-    return null;
-  }
-}
+const fromRegistry = registryDefault;
 
 /**
  * Selo de verificado ao lado do nome do autor, na mesma posição que o

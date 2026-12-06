@@ -48,6 +48,9 @@ export default class ChannelView extends Component<ChannelViewAttrs> {
 
   private lastRenderedCount = 0;
 
+  /** Última mensagem do fim do stream já vista, para anunciar só as novas. */
+  private lastTailId: string | null = null;
+
   oninit(vnode: Mithril.Vnode<ChannelViewAttrs>): void {
     super.oninit(vnode);
 
@@ -65,6 +68,7 @@ export default class ChannelView extends Component<ChannelViewAttrs> {
     if (previousId !== undefined && vnode.attrs.channel.id() !== previousId) {
       this.pinned = true;
       this.lastRenderedCount = 0;
+      this.lastTailId = null;
       this.load();
     }
   }
@@ -91,6 +95,36 @@ export default class ChannelView extends Component<ChannelViewAttrs> {
     }
 
     this.lastRenderedCount = count;
+    this.announceNewest(vnode.dom as HTMLElement, stream.messages);
+  }
+
+  /**
+   * Põe a mensagem nova do fim do stream na live region, para o leitor de tela
+   * anunciar sem tirar o foco do composer. A primeira página, as mensagens
+   * antigas carregadas no topo e as do próprio leitor não são anunciadas.
+   */
+  protected announceNewest(root: HTMLElement, messages: Message[]): void {
+    const newest = messages[messages.length - 1];
+    const newestId = newest?.id() ?? null;
+    const previousId = this.lastTailId;
+
+    this.lastTailId = newestId;
+
+    if (!newest || previousId === null || newestId === previousId) return;
+    if (Number(newestId) < Number(previousId)) return;
+
+    const author = newest.user();
+
+    if (author && author.id() === app.session.user?.id()) return;
+
+    const region = root.querySelector('.ChatChannel-liveRegion');
+    const text = messagePreview(newest);
+
+    if (!region || !text) return;
+
+    region.textContent = author
+      ? app.translator.trans('ramon-chat.forum.channel.new_message_announcement', { username: author.displayName(), message: text }, true)
+      : text;
   }
 
   view(): Mithril.Children {

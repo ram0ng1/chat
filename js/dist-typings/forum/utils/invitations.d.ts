@@ -5,6 +5,9 @@ import type Channel from '../../common/models/Channel';
  *
  * Aceitar usa o endpoint de convite, não `join`: em canal privado a autorização é o
  * convite, e `join` exigiria a permissão de entrar no canal.
+ *
+ * Todos os chamadores mostram o próprio alerta de erro (`invitationErrorText`),
+ * por isso os requests usam `ownAlert`.
  */
 /**
  * Aceita e devolve o canal como o servidor o serializa agora, ou null se o
