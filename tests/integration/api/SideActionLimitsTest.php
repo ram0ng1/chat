@@ -160,8 +160,8 @@ class SideActionLimitsTest extends TestCase
         $this->setting('ramon-chat.max_message_length', 3000);
         $this->boot();
 
-        $this->assertSame(422, $this->post('/api/chat/drafts', ['channelId' => 1, 'content' => str_repeat('d', 20001)]));
-        $this->assertSame(200, $this->post('/api/chat/drafts', ['channelId' => 1, 'content' => 'a draft']));
+        $this->assertSame(422, $this->post('/api/chat-drafts', ['channelId' => 1, 'content' => str_repeat('d', 20001)]));
+        $this->assertSame(200, $this->post('/api/chat-drafts', ['channelId' => 1, 'content' => 'a draft']));
     }
 
     public function test_a_wildcard_is_not_a_webhook_key(): void

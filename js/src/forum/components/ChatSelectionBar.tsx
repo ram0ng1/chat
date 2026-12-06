@@ -104,7 +104,7 @@ export default class ChatSelectionBar extends Component<ChatSelectionBarAttrs> {
     try {
       const payload = await app.request<TranscriptResponse>({
         method: 'POST',
-        url: `${app.forum.attribute('apiUrl')}/chat/transcript`,
+        url: `${app.forum.attribute('apiUrl')}/chat-messages/transcript`,
         body: {
           data: {
             attributes: { messageIds: [...this.attrs.state.selected], format },
@@ -179,7 +179,7 @@ export default class ChatSelectionBar extends Component<ChatSelectionBarAttrs> {
     try {
       await app.request({
         method: 'POST',
-        url: `${app.forum.attribute('apiUrl')}/chat/messages/move`,
+        url: `${app.forum.attribute('apiUrl')}/chat-messages/move`,
         body: {
           data: {
             attributes: { messageIds: ids, channelId: Number(target) },

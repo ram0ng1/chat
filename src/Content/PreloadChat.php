@@ -117,7 +117,7 @@ class PreloadChat
 
         $payload = ['channels' => $channels];
 
-        $drafts = $this->fetch($request, '/chat/drafts', []);
+        $drafts = $this->fetch($request, '/chat-drafts', []);
 
         if ($drafts !== null) {
             $payload['drafts'] = $drafts;

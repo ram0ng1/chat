@@ -356,7 +356,7 @@ try {
 
   // B's drafts and bookmarks.
   for (const channel of [ids.PB, ids.D]) {
-    const r = await as("b", "POST", "/chat/drafts", { data: { attributes: { channelId: channel, content: "draft " + DRAFT } } });
+    const r = await as("b", "POST", "/chat-drafts", { data: { attributes: { channelId: channel, content: "draft " + DRAFT } } });
     await t.must("setup: B saves a draft in channel " + channel, r.status === 200, brief(r));
   }
 
@@ -387,7 +387,7 @@ try {
   ids.msgP_orig = await send("C posts an original in P that will be moved", "c", ids.P, "original " + MOVED);
   ids.msgP_reply = await send("C replies to it in P", "c", ids.P, "reply to the moved one", { replyToId: ids.msgP_orig });
   await allow("setup: moderator joins PB unseen", await as("mod", "POST", "/chat-channels/" + ids.PB + "/join", { data: { attributes: { hidden: true } } }));
-  const moveIn = await as("mod", "POST", "/chat/messages/move", { data: { attributes: { messageIds: [ids.msgP_orig], channelId: ids.PB } } });
+  const moveIn = await as("mod", "POST", "/chat-messages/move", { data: { attributes: { messageIds: [ids.msgP_orig], channelId: ids.PB } } });
   await allow("setup: moderator moves the original into PB", moveIn);
   await allow("setup: moderator leaves PB", await as("mod", "POST", "/chat-channels/" + ids.PB + "/leave"), [204]);
 
@@ -443,7 +443,7 @@ try {
     await deny("[role] " + who + " cannot open P", await as(who, "GET", "/chat-channels/" + ids.P), [403, 404]);
     await deny("[role] " + who + " cannot read a P message", await as(who, "GET", "/chat-messages/" + ids.msgP_B), [403, 404]);
     await deny("[role] " + who + " cannot post in P", await post(who, ids.P, "should not land"), [403, 404, 422]);
-    await deny("[role] " + who + " cannot save a draft", await as(who, "POST", "/chat/drafts", { data: { attributes: { channelId: ids.P, content: "x" } } }), [403, 404]);
+    await deny("[role] " + who + " cannot save a draft", await as(who, "POST", "/chat-drafts", { data: { attributes: { channelId: ids.P, content: "x" } } }), [403, 404]);
     await deny("[role] " + who + " cannot upload", await multipart(who, "/chat/uploads", { channelId: ids.P }, "file", PNG), [403]);
     await deny("[role] " + who + " cannot ping the realtime channel", await as(who, "POST", "/chat/realtime/ping"), [403]);
     await deny("[role] " + who + " cannot create a channel", await as(who, "POST", "/chat-channels", { data: { type: "chat-channels", attributes: { type: "category", name: "nope" } } }), [403]);
@@ -559,9 +559,9 @@ try {
 
   // Moving.
   await allow("setup: moderator joins S2", await as("mod", "POST", "/chat-channels/" + ids.S2 + "/join", { data: { attributes: {} } }));
-  await deny("[role] guest cannot move messages", await as("guest", "POST", "/chat/messages/move", { data: { attributes: { messageIds: [ids.msgP_Cmove], channelId: ids.S2 } } }), [401]);
-  await deny("[role] member A cannot move messages", await as("a", "POST", "/chat/messages/move", { data: { attributes: { messageIds: [ids.msgP_A], channelId: ids.S2 } } }), [403]);
-  const move = await as("mod", "POST", "/chat/messages/move", { data: { attributes: { messageIds: [ids.msgP_Cmove], channelId: ids.S2 } } });
+  await deny("[role] guest cannot move messages", await as("guest", "POST", "/chat-messages/move", { data: { attributes: { messageIds: [ids.msgP_Cmove], channelId: ids.S2 } } }), [401]);
+  await deny("[role] member A cannot move messages", await as("a", "POST", "/chat-messages/move", { data: { attributes: { messageIds: [ids.msgP_A], channelId: ids.S2 } } }), [403]);
+  const move = await as("mod", "POST", "/chat-messages/move", { data: { attributes: { messageIds: [ids.msgP_Cmove], channelId: ids.S2 } } });
   await t.check("[role] moderator moves a message", move.status === 200 && move.json?.data?.attributes?.moved === 1, brief(move));
 
   // Deleting, restoring, purging.
@@ -606,7 +606,7 @@ try {
   await allow("[role] member A types in P", await as("a", "POST", "/chat/typing", { data: { attributes: { channelId: ids.P } } }), [204]);
   await deny("[role] moderator cannot type in P without membership", await as("mod", "POST", "/chat/typing", { data: { attributes: { channelId: ids.P } } }), [403]);
   await deny("[role] guest cannot type", await as("guest", "POST", "/chat/typing", { data: { attributes: { channelId: ids.P } } }), [401]);
-  await allow("[role] member A saves a draft in P", await as("a", "POST", "/chat/drafts", { data: { attributes: { channelId: ids.P, content: "A's own draft" } } }));
+  await allow("[role] member A saves a draft in P", await as("a", "POST", "/chat-drafts", { data: { attributes: { channelId: ids.P, content: "A's own draft" } } }));
   await deny("[role] member C (not the owner) cannot invite into PB", await as("c", "POST", "/chat-channels/" + ids.PB + "/members", { data: { attributes: { userIds: [idOf("a")] } } }), [403]);
   await allow("[role] member A reacts in P", await as("a", "POST", "/chat-messages/" + ids.msgP_C + "/react", { data: { attributes: { emoji: "+1" } } }));
   await deny("[role] moderator cannot react in P without membership", await as("mod", "POST", "/chat-messages/" + ids.msgP_C + "/react", { data: { attributes: { emoji: "+1" } } }), [403]);
@@ -638,7 +638,7 @@ try {
     await deny("[idor] A sets notifications on B's " + label, await as("a", "POST", "/chat-channels/" + channel + "/notifications", { data: { attributes: { muted: true } } }), [403, 404], m);
     await deny("[idor] A types into B's " + label, await as("a", "POST", "/chat/typing", { data: { attributes: { channelId: channel } } }), [403, 404], m);
     await deny("[idor] A posts into B's " + label, await post("a", channel, "intruding"), [403, 404, 422], m);
-    await deny("[idor] A saves a draft against B's " + label, await as("a", "POST", "/chat/drafts", { data: { attributes: { channelId: channel, content: "x" } } }), [403, 404], m);
+    await deny("[idor] A saves a draft against B's " + label, await as("a", "POST", "/chat-drafts", { data: { attributes: { channelId: channel, content: "x" } } }), [403, 404], m);
     await deny("[idor] A uploads into B's " + label, await multipart("a", "/chat/uploads", { channelId: channel }, "file", PNG), [403, 404, 422], m);
     await deny("[idor] A edits B's " + label, await patchChannel("a", channel, { name: "hijacked" }), [403, 404], m);
     await deny("[idor] A deletes B's " + label, await as("a", "DELETE", "/chat-channels/" + channel), [403, 404], m);
@@ -659,8 +659,8 @@ try {
     await deny("[idor] A flags " + label, await as("a", "POST", "/chat-message-flags", { data: { type: "chat-message-flags", attributes: { messageId: message, reason: "spam" } } }), [403, 404], m);
     await deny("[idor] A quotes " + label + " from P (replyToId across channels)", await post("a", ids.P, "quoting", { replyToId: message }), [403, 404, 422], m);
     await deny("[idor] A opens a thread on " + label, await post("a", ids.P, "branching", { replyToId: message, createThread: true }), [403, 404, 422], m);
-    await deny("[idor] A transcribes " + label, await as("a", "POST", "/chat/transcript", { data: { attributes: { messageIds: [message] } } }), [403, 404, 422], m);
-    await deny("[idor] A moves " + label + " into P", await as("a", "POST", "/chat/messages/move", { data: { attributes: { messageIds: [message], channelId: ids.P } } }), [403, 404, 422], m);
+    await deny("[idor] A transcribes " + label, await as("a", "POST", "/chat-messages/transcript", { data: { attributes: { messageIds: [message] } } }), [403, 404, 422], m);
+    await deny("[idor] A moves " + label + " into P", await as("a", "POST", "/chat-messages/move", { data: { attributes: { messageIds: [message], channelId: ids.P } } }), [403, 404, 422], m);
     await deny("[idor] A pins " + label, await as("a", "POST", "/chat-messages/" + message + "/pin"), [403, 404], m);
     await deny("[idor] A deletes " + label, await as("a", "POST", "/chat-messages/" + message + "/delete"), [403, 404], m);
     await deny("[idor] A edits " + label, await as("a", "PATCH", "/chat-messages/" + message, { data: { type: "chat-messages", id: String(message), attributes: { content: "hijacked" } } }), [403, 404], m);
@@ -669,8 +669,8 @@ try {
   await messageProbe("B's DM message", ids.msgD_B, [DM]);
   await messageProbe("B's PB message", ids.msgPB_B, [PRIV]);
 
-  await deny("[idor] A moves their own P message into B's PB", await as("a", "POST", "/chat/messages/move", { data: { attributes: { messageIds: [ids.msgP_A], channelId: ids.PB } } }), [403, 404, 422]);
-  await deny("[idor] A moves their own P message into B's D", await as("a", "POST", "/chat/messages/move", { data: { attributes: { messageIds: [ids.msgP_A], channelId: ids.D } } }), [403, 404, 422]);
+  await deny("[idor] A moves their own P message into B's PB", await as("a", "POST", "/chat-messages/move", { data: { attributes: { messageIds: [ids.msgP_A], channelId: ids.PB } } }), [403, 404, 422]);
+  await deny("[idor] A moves their own P message into B's D", await as("a", "POST", "/chat-messages/move", { data: { attributes: { messageIds: [ids.msgP_A], channelId: ids.D } } }), [403, 404, 422]);
   await excludes("[idor] A lists messages of the PB thread", await as("a", "GET", "/chat-messages?filter[thread]=" + ids.TPB), [ids.msgPB_B], [PRIV]);
   await deny("[idor] A GET the PB thread", await as("a", "GET", "/chat-threads/" + ids.TPB), [404], [PRIV]);
   await deny("[idor] A marks the PB thread read", await as("a", "POST", "/chat-threads/" + ids.TPB + "/read", { data: { attributes: {} } }), [403, 404], [PRIV]);
@@ -702,7 +702,7 @@ try {
   await deny("[idor] A GET the moved original by id", await as("a", "GET", "/chat-messages/" + ids.msgP_orig), [404]);
 
   // Transcript mixing a visible and an invisible message.
-  const mixed = await as("a", "POST", "/chat/transcript", { data: { attributes: { messageIds: [ids.msgP_A, ids.msgPB_B, ids.msgD_B] } } });
+  const mixed = await as("a", "POST", "/chat-messages/transcript", { data: { attributes: { messageIds: [ids.msgP_A, ids.msgPB_B, ids.msgD_B] } } });
   await t.check(
     "[idor] a transcript mixing visible and private ids renders only the visible one",
     mixed.status === 200 && mixed.json?.data?.attributes?.count === 1 && markersIn(mixed.text, [PRIV, DM]).length === 0,
@@ -749,9 +749,9 @@ try {
   await allow("[role] moderator resolves A's flag", await as("mod", "POST", "/chat-message-flags/" + ids.flag + "/resolve"));
 
   // Drafts.
-  const aDrafts = await as("a", "GET", "/chat/drafts");
+  const aDrafts = await as("a", "GET", "/chat-drafts");
   await t.check("[idor] A's drafts hold none of B's", aDrafts.status === 200 && markersIn(aDrafts.text, [DRAFT]).length === 0, brief(aDrafts));
-  const bDrafts = await as("b", "GET", "/chat/drafts");
+  const bDrafts = await as("b", "GET", "/chat-drafts");
   await t.check("[idor] B's drafts are untouched by A's draft writes", markersIn(bDrafts.text, [DRAFT]).length === 1 && (bDrafts.json?.data ?? []).length >= 2, brief(bDrafts));
 
   // Uploads.
@@ -942,12 +942,12 @@ try {
     ["GET a P message", "/chat-messages/" + ids.msgP_B, "GET"],
     ["read revisions of a P message", "/chat-messages/" + ids.msgP_B + "/revisions", "GET"],
     ["GET the PB thread", "/chat-threads/" + ids.TPB, "GET"],
-    ["transcribe PB and D", "/chat/transcript", "POST", { data: { attributes: { messageIds: [ids.msgPB_B, ids.msgD_B] } } }],
+    ["transcribe PB and D", "/chat-messages/transcript", "POST", { data: { attributes: { messageIds: [ids.msgPB_B, ids.msgD_B] } } }],
     ["mark D read", "/chat-channels/" + ids.D + "/read", "POST", { data: { attributes: {} } }],
     ["join P", "/chat-channels/" + ids.P + "/join", "POST", { data: { attributes: {} } }],
     ["accept a PB invite", "/chat/invites/" + ids.PB + "/accept", "POST"],
-    ["read drafts", "/chat/drafts", "GET"],
-    ["save a draft", "/chat/drafts", "POST", { data: { attributes: { channelId: ids.P, content: "x" } } }],
+    ["read drafts", "/chat-drafts", "GET"],
+    ["save a draft", "/chat-drafts", "POST", { data: { attributes: { channelId: ids.P, content: "x" } } }],
     ["react", "/chat-messages/" + ids.msgP_B + "/react", "POST", { data: { attributes: { emoji: "+1" } } }],
     ["edit B's message", "/chat-messages/" + ids.msgP_B, "PATCH", { data: { type: "chat-messages", id: String(ids.msgP_B), attributes: { content: "x" } } }],
     ["delete B's message", "/chat-messages/" + ids.msgP_B + "/delete", "POST"],
@@ -1011,10 +1011,10 @@ try {
   }
 
   for (const channel of [ids.PB, ids.D].filter(Boolean)) {
-    await api(tokens.b.token, "POST", "/chat/drafts", { data: { attributes: { channelId: channel, content: null } } });
+    await api(tokens.b.token, "POST", "/chat-drafts", { data: { attributes: { channelId: channel, content: null } } });
   }
 
-  await api(tokens.a.token, "POST", "/chat/drafts", { data: { attributes: { channelId: ids.P, content: null } } });
+  await api(tokens.a.token, "POST", "/chat-drafts", { data: { attributes: { channelId: ids.P, content: null } } });
 
   for (const { who, id } of pendingUploads) {
     await api(tokens[who].token, "DELETE", "/chat-uploads/" + id);

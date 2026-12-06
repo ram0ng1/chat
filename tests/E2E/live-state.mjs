@@ -156,7 +156,7 @@ try {
 
   // ── Messages move ───────────────────────────────────────────────────────────
   at = Date.now();
-  const moved = await api(admin.token, "POST", "/chat/messages/move", {
+  const moved = await api(admin.token, "POST", "/chat-messages/move", {
     data: { attributes: { messageIds: [sent[0], sent[1]], channelId: Y } },
   });
   await t.must("admin moves two messages from X to Y", moved.status === 200, "HTTP " + moved.status);

@@ -15,6 +15,7 @@ use Flarum\Testing\integration\TestCase;
 use Illuminate\Contracts\Events\Dispatcher;
 use Psr\Http\Message\ResponseInterface;
 use Ramon\Chat\Event\MessageWasMoved;
+use Ramon\Chat\Message;
 use Ramon\Chat\Tests\integration\ResetsVisibilityScopers;
 
 /**
@@ -93,7 +94,7 @@ class MoveMessagesBoundaryTest extends TestCase
     private function move(array $ids, int $target): ResponseInterface
     {
         return $this->send(
-            $this->request('POST', '/api/chat/messages/move', [
+            $this->request('POST', '/api/chat-messages/move', [
                 'authenticatedAs' => self::MOD,
                 'json'            => ['data' => ['attributes' => ['messageIds' => $ids, 'channelId' => $target]]],
             ])
@@ -137,10 +138,15 @@ class MoveMessagesBoundaryTest extends TestCase
     {
         // Uma mensagem entra no destino no meio do move, com o número que o move ia
         // usar: o que um envio simultâneo faz. O índice único barra a duplicata.
+        // O gancho é o `saved` do model, dentro da transação: os eventos do move
+        // só saem depois do commit.
         $raced = false;
+        $announced = 0;
 
-        $this->app()->getContainer()->make(Dispatcher::class)->listen(MessageWasMoved::class, function (MessageWasMoved $event) use (&$raced) {
-            if ($raced) {
+        $events = $this->app()->getContainer()->make(Dispatcher::class);
+
+        $events->listen('eloquent.saved: '.Message::class, function (Message $message) use (&$raced) {
+            if ($raced || (int) $message->channel_id !== self::CH_PRIVATE_TOO) {
                 return;
             }
 
@@ -148,14 +154,73 @@ class MoveMessagesBoundaryTest extends TestCase
             $now = Carbon::now()->toDateTimeString();
 
             $this->database()->table('chat_messages')->insert([
-                'channel_id' => self::CH_PRIVATE_TOO, 'user_id' => self::PARTNER, 'number' => (int) $event->message->number + 1,
+                'channel_id' => self::CH_PRIVATE_TOO, 'user_id' => self::PARTNER, 'number' => (int) $message->number + 1,
                 'type' => 'text', 'content' => '<t>corrida</t>', 'created_at' => $now, 'updated_at' => $now,
             ]);
+        });
+
+        $events->listen(MessageWasMoved::class, function () use (&$announced) {
+            $announced++;
         });
 
         $response = $this->move([1, 4], self::CH_PRIVATE_TOO);
 
         $this->assertSame(422, $response->getStatusCode(), (string) $response->getBody());
         $this->assertSame(self::CH_PRIVATE, $this->channelOf(1), 'the move rolled back');
+
+        // Os listeners mexem no disco e nas não lidas: um move desfeito não pode
+        // tê-los acionado.
+        $this->assertSame(0, $announced, 'no move event for a rolled-back move');
+    }
+
+    public function test_move_events_fire_once_per_message_after_the_commit(): void
+    {
+        $seen = [];
+
+        $this->app()->getContainer()->make(Dispatcher::class)->listen(MessageWasMoved::class, function (MessageWasMoved $event) use (&$seen) {
+            $seen[] = [(int) $event->message->id, $this->channelOf((int) $event->message->id)];
+        });
+
+        $response = $this->move([1, 4], self::CH_PRIVATE_TOO);
+
+        $this->assertSame(200, $response->getStatusCode(), (string) $response->getBody());
+
+        $body = json_decode((string) $response->getBody(), true);
+        $this->assertSame(2, $body['data']['attributes']['moved']);
+        $this->assertSame(self::CH_PRIVATE_TOO, $body['data']['attributes']['channelId']);
+
+        $this->assertSame([[1, self::CH_PRIVATE_TOO], [4, self::CH_PRIVATE_TOO]], $seen);
+    }
+
+    public function test_the_selection_is_validated(): void
+    {
+        $this->assertSame(422, $this->move([], self::CH_PRIVATE_TOO)->getStatusCode());
+        $this->assertSame(422, $this->send(
+            $this->request('POST', '/api/chat-messages/move', [
+                'authenticatedAs' => self::MOD,
+                'json'            => ['data' => ['attributes' => ['messageIds' => ['abc'], 'channelId' => self::CH_PRIVATE_TOO]]],
+            ])
+        )->getStatusCode());
+        $this->assertSame(422, $this->send(
+            $this->request('POST', '/api/chat-messages/move', [
+                'authenticatedAs' => self::MOD,
+                'json'            => ['data' => ['attributes' => ['messageIds' => [1]]]],
+            ])
+        )->getStatusCode());
+        $this->assertSame(422, $this->move(range(1, 101), self::CH_PRIVATE_TOO)->getStatusCode());
+        $this->assertSame(self::CH_PRIVATE, $this->channelOf(1));
+    }
+
+    public function test_only_moderators_move(): void
+    {
+        $response = $this->send(
+            $this->request('POST', '/api/chat-messages/move', [
+                'authenticatedAs' => self::PARTNER,
+                'json'            => ['data' => ['attributes' => ['messageIds' => [2], 'channelId' => self::CH_PUBLIC]]],
+            ])
+        );
+
+        $this->assertSame(403, $response->getStatusCode());
+        $this->assertSame(self::DM, $this->channelOf(2));
     }
 }

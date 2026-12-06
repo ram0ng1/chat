@@ -1628,7 +1628,7 @@ export default class ChatState {
       app
         .request({
           method: 'POST',
-          url: `${app.forum.attribute('apiUrl')}/chat/drafts`,
+          url: `${app.forum.attribute('apiUrl')}/chat-drafts`,
           body: { data: { attributes: { channelId, threadId, content } } },
         })
         .catch(() => {});
@@ -1658,7 +1658,7 @@ export default class ChatState {
     try {
       const payload = await app.request<{ data: any[] }>({
         method: 'GET',
-        url: `${app.forum.attribute('apiUrl')}/chat/drafts`,
+        url: `${app.forum.attribute('apiUrl')}/chat-drafts`,
       });
 
       for (const row of payload.data ?? []) {
@@ -1782,7 +1782,7 @@ export default class ChatState {
       data: { attributes: { content: string } };
     }>({
       method: 'POST',
-      url: `${app.forum.attribute('apiUrl')}/chat/transcript`,
+      url: `${app.forum.attribute('apiUrl')}/chat-messages/transcript`,
       body: {
         data: { attributes: { messageIds: Array.from(this.selected), format } },
       },

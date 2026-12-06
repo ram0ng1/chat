@@ -129,7 +129,7 @@ class MovedThreadRootTest extends TestCase
     public function test_moving_a_root_detaches_it_from_its_thread(): void
     {
         $response = $this->send(
-            $this->request('POST', '/api/chat/messages/move', [
+            $this->request('POST', '/api/chat-messages/move', [
                 'authenticatedAs' => 1,
                 'json'            => ['data' => ['attributes' => ['messageIds' => [1], 'channelId' => self::CH_PRIVATE]]],
             ])

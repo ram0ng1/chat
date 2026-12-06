@@ -109,6 +109,7 @@ return [
     new Extend\ApiResource(Api\Resource\UploadResource::class),
     new Extend\ApiResource(Api\Resource\WebhookResource::class),
     new Extend\ApiResource(Api\Resource\MessageFlagResource::class),
+    new Extend\ApiResource(Api\Resource\DraftResource::class),
 
     (new Extend\ApiResource(ForumResource::class))
         ->fields(Api\ForumResourceFields::class),
@@ -198,12 +199,8 @@ return [
         ->post('/chat/typing', 'chat.typing', Api\Controller\TypingController::class)
         // Prova a ida e volta do websocket logo após a inscrição; ver RealtimePingController.
         ->post('/chat/realtime/ping', 'chat.realtime.ping', Api\Controller\RealtimePingController::class)
-        ->post('/chat/drafts', 'chat.drafts.store', Api\Controller\DraftController::class)
-        ->get('/chat/drafts', 'chat.drafts.index', Api\Controller\ListDraftsController::class)
         // Eventos do calendário para o horário do canal (ver Schedule\CalendarEvents).
         ->get('/chat/calendar-events', 'chat.calendar.events', Api\Controller\ListCalendarEventsController::class)
-        ->post('/chat/transcript', 'chat.transcript', Api\Controller\TranscriptController::class)
-        ->post('/chat/messages/move', 'chat.messages.move', Api\Controller\MoveMessagesController::class)
         // Webhook compatível com Slack, autenticado pela key secreta no path.
         ->post('/chat/hooks/{key}', 'chat.webhooks.deliver', Api\Controller\WebhookDeliveryController::class)
 

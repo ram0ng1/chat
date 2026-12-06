@@ -14,6 +14,7 @@ use Flarum\Api\Context;
 use Flarum\Api\Endpoint\Concerns\IncludesData;
 use Flarum\Api\Endpoint\Endpoint;
 use Flarum\Database\Eloquent\Collection;
+use Laminas\Diactoros\Response\EmptyResponse;
 use Psr\Http\Message\ResponseInterface;
 use RuntimeException;
 
@@ -28,6 +29,7 @@ use function Tobyz\JsonApiServer\json_api_response;
  * devolve aquele mesmo model, e nem assim aplica os eager loads. Aqui a action
  * pode devolver o model que achou ou criou (a conversa direta numa rota de
  * coleção, por exemplo), e o status e o `meta` do documento podem depender dele.
+ * Se devolver null, a resposta é 204 sem corpo.
  */
 class ShowModel extends Endpoint
 {
@@ -44,6 +46,11 @@ class ShowModel extends Endpoint
     protected function setUp(): void
     {
         $this->response(function (Context $context, mixed $model): ResponseInterface {
+            // A action não deixou registro (o rascunho vazio, que é exclusão).
+            if ($model === null) {
+                return new EmptyResponse(204);
+            }
+
             if (! is_object($model)) {
                 throw new RuntimeException('The action of endpoint ['.$this->name.'] must return a model.');
             }

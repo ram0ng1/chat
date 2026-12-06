@@ -15,8 +15,9 @@ use Ramon\Chat\Channel;
 /**
  * Uma movimentação inteira, após o commit, agrupada pelo canal de origem.
  *
- * MessageWasMoved continua disparando por mensagem, dentro da transação. Este
- * serve ao push do websocket, que assim manda um evento só e nunca antes do commit.
+ * Sai depois dos MessageWasMoved de cada mensagem, que também só disparam após o
+ * commit (Service\MessageMover). Este serve ao push do websocket, que assim manda
+ * um evento só, já com as não lidas recontadas.
  */
 class MessagesWereMoved
 {
