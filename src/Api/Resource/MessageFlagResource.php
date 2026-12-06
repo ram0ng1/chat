@@ -22,7 +22,7 @@ use Flarum\Notification\NotificationSyncer;
 use Flarum\User\User;
 use Illuminate\Contracts\Events\Dispatcher as Events;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Arr;
+use Ramon\Chat\Api\RequestAttributes;
 use Ramon\Chat\Event\FlagsChanged;
 use Ramon\Chat\Message;
 use Ramon\Chat\MessageFlag;
@@ -47,7 +47,8 @@ class MessageFlagResource extends AbstractDatabaseResource
         protected Translator $translator,
         protected NotificationSyncer $notifications,
         protected Events $events,
-        protected ActionThrottle $throttle
+        protected ActionThrottle $throttle,
+        protected RequestAttributes $request
     ) {
     }
 
@@ -142,11 +143,21 @@ class MessageFlagResource extends AbstractDatabaseResource
             Endpoint\Create::make()
                 ->authenticated()
                 ->action(function (Context $context) {
-                    $attributes = Arr::get($context->body(), 'data.attributes', []);
+                    $invalidReason = $this->translator->trans('ramon-chat.api.flag_reason_invalid');
+
+                    // `detail` acima de 1000 é cortado na gravação, como antes; o
+                    // teto aqui só barra corpos absurdos.
+                    $attributes = $this->request->validate($context, [
+                        'messageId' => 'required|integer|min:1',
+                        'reason' => 'nullable|string',
+                        'detail' => 'nullable|string|max:10000',
+                    ], [
+                        'reason.string' => $invalidReason,
+                    ]);
                     $actor = $context->getActor();
 
                     $message = Message::whereVisibleTo($actor)
-                        ->whereKey((int) Arr::get($attributes, 'messageId'))
+                        ->whereKey((int) $attributes['messageId'])
                         ->first();
 
                     if (! $message instanceof Message) {
@@ -157,15 +168,13 @@ class MessageFlagResource extends AbstractDatabaseResource
                         throw new ForbiddenException();
                     }
 
-                    $reason = (string) Arr::get($attributes, 'reason', '');
+                    $reason = (string) ($attributes['reason'] ?? '');
 
                     if (! MessageFlag::isValidReason($reason)) {
-                        throw new ValidationException([
-                            'reason' => $this->translator->trans('ramon-chat.api.flag_reason_invalid'),
-                        ]);
+                        throw new ValidationException(['reason' => $invalidReason]);
                     }
 
-                    $detail = trim((string) Arr::get($attributes, 'detail', ''));
+                    $detail = trim((string) ($attributes['detail'] ?? ''));
 
                     // `other` não diz nada sozinho, então só ele exige explicação;
                     // campo obrigatório nos outros desestimularia a denúncia.

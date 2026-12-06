@@ -18,8 +18,9 @@ use Flarum\Locale\Translator;
 use Flarum\User\User;
 use Illuminate\Contracts\Events\Dispatcher as Events;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Arr;
+use Illuminate\Validation\Rule;
 use Laminas\Diactoros\Response\EmptyResponse;
+use Ramon\Chat\Api\RequestAttributes;
 use Ramon\Chat\Event\ThreadWasEdited;
 use Ramon\Chat\Service\UnreadTracker;
 use Ramon\Chat\Thread;
@@ -35,7 +36,8 @@ class ThreadResource extends AbstractDatabaseResource
     public function __construct(
         protected Translator $translator,
         protected Events $events,
-        protected UnreadTracker $unread
+        protected UnreadTracker $unread,
+        protected RequestAttributes $request
     ) {
     }
 
@@ -152,7 +154,9 @@ class ThreadResource extends AbstractDatabaseResource
                         throw new ForbiddenException();
                     }
 
-                    $upTo = Arr::get($context->body(), 'data.attributes.lastReadMessageId');
+                    $upTo = $this->request->validate($context, [
+                        'lastReadMessageId' => 'nullable|integer|min:1',
+                    ])['lastReadMessageId'] ?? null;
 
                     $this->unread->markThreadRead(
                         $thread,
@@ -175,11 +179,15 @@ class ThreadResource extends AbstractDatabaseResource
                         throw new ForbiddenException();
                     }
 
-                    $level = (int) Arr::get($context->body(), 'data.attributes.notificationLevel', ThreadUser::LEVEL_ALWAYS);
-
-                    if (! in_array($level, [ThreadUser::LEVEL_NEVER, ThreadUser::LEVEL_MENTIONS, ThreadUser::LEVEL_ALWAYS], true)) {
-                        $level = ThreadUser::LEVEL_ALWAYS;
-                    }
+                    // Nível fora da lista era trocado por "sempre" em silêncio, o
+                    // contrário do que quem pediu outro valor esperava; agora é 422.
+                    $level = (int) ($this->request->validate($context, [
+                        'notificationLevel' => [
+                            'nullable',
+                            'integer',
+                            Rule::in([ThreadUser::LEVEL_NEVER, ThreadUser::LEVEL_MENTIONS, ThreadUser::LEVEL_ALWAYS]),
+                        ],
+                    ])['notificationLevel'] ?? ThreadUser::LEVEL_ALWAYS);
 
                     $membership = ThreadUser::query()
                         ->where('thread_id', $thread->id)

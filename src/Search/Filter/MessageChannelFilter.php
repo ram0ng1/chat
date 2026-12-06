@@ -14,8 +14,11 @@ use Flarum\Search\Filter\FilterInterface;
 use Flarum\Search\SearchState;
 
 /**
- * `filter[channel]=1`: o fluxo de um canal. Respostas de thread ficam de fora (a
- * thread aparece só pela raiz); `filter[includeThreadReplies]=1` as inclui.
+ * `filter[channel]=1`: as mensagens de um canal.
+ *
+ * Tirar as respostas de thread (a thread aparece só pela raiz) é do
+ * Search\ExcludeThreadReplies, que roda depois de todos os filtros: só ali dá
+ * para saber se o pedido trouxe `filter[includeThreadReplies]`.
  *
  * @implements FilterInterface<DatabaseSearchState>
  */
@@ -30,29 +33,22 @@ class MessageChannelFilter implements FilterInterface
     #[\Override]
     public function filter(SearchState $state, string|array $value, bool $negate): void
     {
-        $channelId = (int) (is_array($value) ? reset($value) : $value);
+        $channelId = self::channelId($value);
 
         if ($channelId <= 0) {
             return;
         }
 
-        $query = $state->getQuery();
+        $state->getQuery()->where('chat_messages.channel_id', $negate ? '!=' : '=', $channelId);
+    }
 
-        $query->where('chat_messages.channel_id', $negate ? '!=' : '=', $channelId);
+    /**
+     * @param  string|array<mixed>  $value
+     */
+    public static function channelId(string|array $value): int
+    {
+        $value = is_array($value) ? reset($value) : $value;
 
-        if ($negate) {
-            return;
-        }
-
-        // A raiz também tem thread_id; fica ela, saem as respostas.
-        $query->where(function ($query) {
-            $query->whereNull('chat_messages.thread_id')
-                ->orWhereExists(function ($sub) {
-                    $sub->selectRaw(1)
-                        ->from('chat_threads')
-                        ->whereColumn('chat_threads.id', 'chat_messages.thread_id')
-                        ->whereColumn('chat_threads.original_message_id', 'chat_messages.id');
-                });
-        });
+        return is_numeric($value) ? (int) $value : 0;
     }
 }

@@ -9,7 +9,10 @@
 
 namespace Ramon\Chat\Tests\unit\Filter;
 
+use Flarum\Search\SearchCriteria;
+use Flarum\User\Guest;
 use Ramon\Chat\Message;
+use Ramon\Chat\Search\ExcludeThreadReplies;
 use Ramon\Chat\Search\Filter\MessageChannelFilter;
 use Ramon\Chat\Tests\unit\QueryTestCase;
 
@@ -40,20 +43,63 @@ class MessageChannelFilterTest extends QueryTestCase
 
     /**
      * Respostas de tópico ficam fora por padrão: o stream mostra o tópico como uma
-     * raiz com indicador, não cada resposta.
+     * raiz com indicador, não cada resposta. Quem tira é o mutator, que roda
+     * depois dos filtros.
      */
     public function test_thread_replies_are_excluded_by_default(): void
     {
-        $query = Message::query();
-
-        (new MessageChannelFilter())->filter($this->state($query), '7', false);
-
-        $sql = $this->sql($query);
+        $sql = $this->mutated(['channel' => '7']);
 
         $this->assertStringContainsString('"chat_messages"."thread_id" is null', $sql);
         // A raiz fica por um exists correlacionado em chat_threads.
         $this->assertStringContainsString('exists', $sql);
         $this->assertStringContainsString('chat_threads', $sql);
+    }
+
+    /**
+     * A lista de fixadas pede as respostas também; antes o parâmetro era ignorado
+     * porque nenhum filtro tinha essa chave.
+     */
+    public function test_include_thread_replies_keeps_the_replies(): void
+    {
+        $this->assertStringNotContainsString(
+            'chat_threads',
+            $this->mutated(['channel' => '7', 'includeThreadReplies' => '1'])
+        );
+        $this->assertStringNotContainsString(
+            'chat_threads',
+            $this->mutated(['channel' => '7', 'includeThreadReplies' => true])
+        );
+    }
+
+    public function test_include_thread_replies_off_still_excludes(): void
+    {
+        $this->assertStringContainsString(
+            'chat_threads',
+            $this->mutated(['channel' => '7', 'includeThreadReplies' => '0'])
+        );
+    }
+
+    /**
+     * Sem filtro de canal (busca, favoritos), as respostas nunca foram tiradas.
+     */
+    public function test_without_channel_filter_replies_stay(): void
+    {
+        $this->assertStringNotContainsString('chat_threads', $this->mutated(['bookmarked' => '1']));
+        $this->assertStringNotContainsString('chat_threads', $this->mutated(['-channel' => '7']));
+        $this->assertStringNotContainsString('chat_threads', $this->mutated(['channel' => '0']));
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
+     */
+    protected function mutated(array $filters): string
+    {
+        $query = Message::query();
+
+        (new ExcludeThreadReplies())($this->state($query), new SearchCriteria(new Guest(), $filters));
+
+        return $this->sql($query);
     }
 
     /**

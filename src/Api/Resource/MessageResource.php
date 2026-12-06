@@ -22,10 +22,10 @@ use Flarum\User\User;
 use Illuminate\Contracts\Events\Dispatcher as Events;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
-use Illuminate\Support\Arr;
 use Laminas\Diactoros\Response\EmptyResponse;
 use Laminas\Diactoros\Response\JsonResponse;
 use Psr\Log\LoggerInterface;
+use Ramon\Chat\Api\RequestAttributes;
 use Ramon\Chat\Bookmark;
 use Ramon\Chat\Channel;
 use Ramon\Chat\Event\MessagePinToggled;
@@ -61,7 +61,8 @@ class MessageResource extends AbstractDatabaseResource
         protected ActionThrottle $throttle,
         protected ChannelRanks $ranks,
         protected SystemDataPresenter $systemData,
-        protected ChannelOwnership $ownership
+        protected ChannelOwnership $ownership,
+        protected RequestAttributes $request
     ) {
     }
 
@@ -185,19 +186,35 @@ class MessageResource extends AbstractDatabaseResource
             Endpoint\Create::make()
                 ->authenticated()
                 ->action(function (Context $context) {
-                    $attributes = Arr::get($context->body(), 'data.attributes', []);
+                    // O teto de tamanho do conteúdo é do MessageDispatcher, que lê o
+                    // ajuste do admin; aqui só a forma.
+                    $noChannel = $this->translator->trans('ramon-chat.api.channel_not_found');
 
-                    $channel = $this->findChannel($context, (int) Arr::get($attributes, 'channelId'));
+                    $attributes = $this->request->validate($context, [
+                        'channelId' => 'required|integer|min:1',
+                        'threadId' => 'nullable|integer|min:1',
+                        'replyToId' => 'nullable|integer|min:1',
+                        'content' => 'nullable|string',
+                        'uploadIds' => 'array',
+                        'uploadIds.*' => 'integer|min:1',
+                        'createThread' => 'boolean',
+                    ], [
+                        'channelId.required' => $noChannel,
+                        'channelId.integer' => $noChannel,
+                        'channelId.min' => $noChannel,
+                    ]);
+
+                    $channel = $this->findChannel($context, (int) $attributes['channelId']);
                     $actor = $context->getActor();
 
                     if (! $actor->can('postMessage', $channel)) {
                         throw new ForbiddenException();
                     }
 
-                    $thread = $this->findThread($context, Arr::get($attributes, 'threadId'), $channel);
-                    $replyTo = $this->findReplyTarget($context, Arr::get($attributes, 'replyToId'));
+                    $thread = $this->findThread($context, $attributes['threadId'] ?? null, $channel);
+                    $replyTo = $this->findReplyTarget($context, $attributes['replyToId'] ?? null);
 
-                    $createThread = (bool) Arr::get($attributes, 'createThread', false);
+                    $createThread = (bool) ($attributes['createThread'] ?? false);
 
                     if ($createThread && ! $channel->threading_enabled) {
                         throw new ValidationException([
@@ -214,10 +231,10 @@ class MessageResource extends AbstractDatabaseResource
                     $message = $this->dispatcher->send(
                         channel: $channel,
                         actor: $actor,
-                        content: (string) Arr::get($attributes, 'content', ''),
+                        content: (string) ($attributes['content'] ?? ''),
                         thread: $thread,
                         replyTo: $replyTo,
-                        uploadIds: (array) Arr::get($attributes, 'uploadIds', []),
+                        uploadIds: array_map('intval', $attributes['uploadIds'] ?? []),
                         createThread: $createThread
                     );
 
@@ -241,7 +258,9 @@ class MessageResource extends AbstractDatabaseResource
                         throw new ForbiddenException();
                     }
 
-                    $content = trim((string) Arr::get($context->body(), 'data.attributes.content', ''));
+                    $content = trim((string) ($this->request->validate($context, [
+                        'content' => 'nullable|string',
+                    ])['content'] ?? ''));
 
                     if ($content === '') {
                         throw new ValidationException([
@@ -391,7 +410,9 @@ class MessageResource extends AbstractDatabaseResource
                     }
 
                     $emoji = $this->normaliseEmoji(
-                        (string) Arr::get($context->body(), 'data.attributes.emoji', '')
+                        (string) ($this->request->validate($context, [
+                            'emoji' => 'nullable|string',
+                        ])['emoji'] ?? '')
                     );
 
                     /** @var MessageReaction|null $existing */
@@ -458,13 +479,13 @@ class MessageResource extends AbstractDatabaseResource
 
                     // Validado antes da coluna: passar de 200 caracteres daria erro de
                     // banco (500), e um não-string ficaria a critério do driver.
-                    $name = Arr::get($context->body(), 'data.attributes.name');
+                    $tooLong = $this->translator->trans('ramon-chat.api.bookmark_name_too_long', ['max' => 200]);
 
-                    if ($name !== null && (! is_string($name) || mb_strlen($name) > 200)) {
-                        throw new ValidationException([
-                            'name' => $this->translator->trans('ramon-chat.api.bookmark_name_too_long', ['max' => 200]),
-                        ]);
-                    }
+                    $name = $this->request->validate(
+                        $context,
+                        ['name' => 'nullable|string|max:200'],
+                        ['name.string' => $tooLong, 'name.max' => $tooLong]
+                    )['name'] ?? null;
 
                     $name = $name === null ? null : (trim($name) ?: null);
 
