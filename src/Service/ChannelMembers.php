@@ -52,7 +52,8 @@ class ChannelMembers
         protected MembershipManager $memberships,
         protected InvitationManager $invitations,
         protected ChannelOwnership $ownership,
-        protected ActionThrottle $throttle
+        protected ActionThrottle $throttle,
+        protected IgnoredUsers $ignored
     ) {
     }
 
@@ -170,6 +171,15 @@ class ChannelMembers
                     'userIds' => $this->translator->trans('ramon-chat.api.direct_too_many', [
                         'max' => Channel::MAX_DIRECT_PARTICIPANTS,
                     ]),
+                ]);
+            }
+
+            // fof/ignore-users: ninguém é chamado para uma conversa direta por quem
+            // ignora. Só os que chegam agora, como o fof/byobu faz com destinatários
+            // novos: quem já estava não é afetado.
+            if ($this->ignored->blocksAny($actor, $newcomers)) {
+                throw new ValidationException([
+                    'userIds' => $this->translator->trans('ramon-chat.api.direct_unavailable'),
                 ]);
             }
         }

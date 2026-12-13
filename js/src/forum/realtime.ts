@@ -2,6 +2,8 @@ import app from 'flarum/forum/app';
 
 import chatState from './state/chat';
 import { playNotificationSound } from './utils/sound';
+import { backgroundErrorHandler, markSessionLost, sessionLost } from './utils/session';
+import { isFromIgnoredUser } from './utils/ignored';
 import type Message from '../common/models/Message';
 import type Channel from '../common/models/Channel';
 import { NotificationLevel } from '../common/models/Channel';
@@ -142,6 +144,10 @@ function bindTo(channel: PusherChannel | null | undefined): void {
   // BroadcastListener, não uma checagem em tempo de execução.
   const on = <K extends keyof RealtimeEvents>(event: K, handler: (data: RealtimeEvents[K]) => void) =>
     channel.bind(event, (data: unknown) => {
+      // Sessão encerrada (expirou ou saiu em outra aba): o socket de canais públicos
+      // segue entregando, e cada evento pediria à API algo que agora volta 401.
+      if (sessionLost()) return;
+
       if (!delivered) {
         delivered = true;
         // A contagem em andamento foi agendada no ritmo não comprovado; reinicia no ritmo
@@ -189,7 +195,10 @@ function requestProof(): void {
     .request({
       method: 'POST',
       url: app.forum.attribute('apiUrl') + '/chat/realtime/ping',
-      errorHandler: () => {},
+      // Silencioso de propósito; um 401 ainda conta como sessão encerrada.
+      errorHandler: (error: { status?: number }) => {
+        if (error?.status === 401) markSessionLost();
+      },
     })
     .catch(() => {});
 }
@@ -434,12 +443,19 @@ function queueReconcile(channelId: number, messageId: number): void {
 
     for (const [channel, oldest] of pending) {
       app.store
-        .find<Message[]>('chat-messages', {
-          // `greaterThan` é exclusivo; volta um para incluir a mais antiga da rajada.
-          filter: { channel, greaterThan: oldest - 1 },
-          sort: 'id',
-          page: { limit: 50 },
-        })
+        .find<Message[]>(
+          'chat-messages',
+          {
+            // `greaterThan` é exclusivo; volta um para incluir a mais antiga da rajada.
+            filter: { channel, greaterThan: oldest - 1 },
+            sort: 'id',
+            page: { limit: 50 },
+          },
+          undefined,
+          // Sem isto um 401 (sessão encerrada em outra aba) mostrava o alerta do core
+          // a cada mensagem que chegasse pelo websocket.
+          { errorHandler: backgroundErrorHandler }
+        )
         .then((results) => {
           for (const message of (Array.isArray(results) ? results : []) as Message[]) {
             chatState.upsertMessage(message);
@@ -462,6 +478,9 @@ function queueReconcile(channelId: number, messageId: number): void {
  * Mensagens próprias não chegam aqui: `onMessage` só anuncia as dos outros.
  */
 function announce(data: MessagePayload, message: Message): void {
+  // Quem o leitor ignora (fof/ignore-users) não toca som nem notifica.
+  if (isFromIgnoredUser(message)) return;
+
   const channel = chatState.channel(data.channelId);
 
   if (channel?.isMuted()) return;
@@ -585,21 +604,6 @@ function mayStillRead(data: MessagePayload): boolean {
 const refetchingMessages = new Set<number>();
 
 /**
- * Silencia o core num refetch que pode voltar vazio. 403 ou 404 aqui é resposta
- * ("nada"), não falha: a linha ficou invisível para este ator, caso comum após uma
- * exclusão.
- *
- * `.catch()` não basta: `Application.requestErrorCatch` mostra o alerta antes de
- * rejeitar, então é preciso o `errorHandler` nas opções. Retornar `false` devolve o
- * resto ao handler padrão, e um 500 ainda aparece.
- */
-const ignoreNoLongerVisible = (error: { status?: number }): false | void => {
-  if (error?.status === 403 || error?.status === 404) return;
-
-  return false;
-};
-
-/**
  * Relê uma mensagem para as flags de permissão do ator virem do servidor. O Show
  * tem o mesmo `defaultInclude` da listagem e traz `deletedBy`, que permite à
  * lápide nomear o moderador.
@@ -618,7 +622,7 @@ export function refreshMessageCapabilities(id: number): void {
       String(id),
       {},
       {
-        errorHandler: ignoreNoLongerVisible,
+        errorHandler: backgroundErrorHandler,
       }
     )
     // A linha sumiu ou não é mais visível (purga concorrente, ou excluída visível só
@@ -1035,7 +1039,7 @@ function onMessagesMoved(data: MessagesMovedPayload): void {
           page: { limit: 100 },
         },
         undefined,
-        { errorHandler: ignoreNoLongerVisible }
+        { errorHandler: backgroundErrorHandler }
       )
       .then((results) => {
         for (const message of (Array.isArray(results) ? results : []) as Message[]) {
@@ -1091,7 +1095,7 @@ function onFlags(data?: FlagsPayload): void {
       .request<{ data?: { attributes?: { chatOpenFlagsCount?: unknown } } }>({
         method: 'GET',
         url: app.forum.attribute('apiUrl'),
-        errorHandler: ignoreNoLongerVisible,
+        errorHandler: backgroundErrorHandler,
       })
       .then((payload) => {
         const count = payload?.data?.attributes?.chatOpenFlagsCount;
@@ -1122,7 +1126,7 @@ function adoptChannel(channelId: number): void {
       String(channelId),
       {},
       {
-        errorHandler: ignoreNoLongerVisible,
+        errorHandler: backgroundErrorHandler,
       }
     )
     .then((channel) => {
@@ -1154,7 +1158,7 @@ function refreshCapabilities(channelId: number): void {
       String(channelId),
       {},
       {
-        errorHandler: ignoreNoLongerVisible,
+        errorHandler: backgroundErrorHandler,
       }
     )
     .catch(() => {

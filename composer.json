@@ -35,6 +35,7 @@
         "flarum/phpstan": "^2.0",
         "flarum/tags": "^2.0.0",
         "flarum/testing": "^2.0.1",
+        "fof/ignore-users": "^2.0",
         "fof/upload": "^2.0",
         "mockery/mockery": "^1.6",
         "phpstan/phpstan": "^2.2",
@@ -48,6 +49,7 @@
         "flarum/mentions": "Enables @user and @group autocomplete parity with discussions (^2.0).",
         "flarum/emoji": "Enables :shortcode: rendering in messages (^2.0).",
         "pianotell/flarum-ext-flamoji": "Adds its emoji picker to the chat composer, and renders custom emoji in messages, suggestions and reactions (^2.5).",
+        "fof/ignore-users": "Users someone ignores can no longer start or continue a direct conversation with them, and their messages are collapsed for that person, as in discussions (^2.0).",
         "fof/upload": "Stores public chat attachments on fof/upload's configured storage (S3, Qiniu, a CDN-fronted directory) instead of the forum's own disk (^2.0).",
         "flarum/flags": "Lets members report chat messages to moderators (^2.0).",
         "flarum/gdpr": "Includes chat messages, uploads and memberships in data export and erasure (^2.0).",
@@ -79,6 +81,7 @@
                 "flarum/messages",
                 "ernestdefoe/calendar",
                 "flarum/flags",
+                "fof/ignore-users",
                 "fof/upload"
             ],
             "icon": {

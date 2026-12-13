@@ -21,6 +21,12 @@ export interface ChatMessageAttrs extends ComponentAttrs {
 export default class ChatMessage extends Component<ChatMessageAttrs> {
     view(): Mithril.Children;
     /**
+     * Linha recolhida de quem o leitor ignora (fof/ignore-users). Mantém o lugar,
+     * como a lápide, para as respostas a ela continuarem fazendo sentido, e quem
+     * quiser ler revela com um clique.
+     */
+    protected ignoredNotice(message: Message): Mithril.Children;
+    /**
      * Mensagens apagadas mantêm o lugar no stream; removê-las deixaria as respostas
      * a elas sem sentido.
      */

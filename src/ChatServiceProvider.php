@@ -28,6 +28,10 @@ class ChatServiceProvider extends AbstractServiceProvider
         // que já foi lido na request. A chave é o objeto Channel.
         $this->container->singleton(Service\ChannelRanks::class);
 
+        // Instância única para policy e serviços dividirem a lista de quem ignora o
+        // ator (fof/ignore-users). A chave também é o objeto User.
+        $this->container->singleton(Service\IgnoredUsers::class);
+
         // Horário dos canais. O calendário é o ernestdefoe/calendar quando ligado;
         // a classe confere isso sozinha, então outra extensão pode trocar o binding.
         // Instância única para policy e resource dividirem o memo (de validade curta).
