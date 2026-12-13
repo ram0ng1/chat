@@ -35,6 +35,7 @@ import bindFlagsIntegration from './utils/flagsIntegration';
 import { loadChatUi } from './utils/lazy';
 import { startDirect } from './utils/startDirect';
 import { bindSettingsPage } from './utils/settingsPage';
+import { backgroundErrorHandler, sessionLost } from './utils/session';
 
 export { default as extend } from './extend';
 
@@ -390,35 +391,6 @@ function canUseChat(): boolean {
 let polling = false;
 
 /**
- * Ligado quando o servidor responde 401 a um poll em segundo plano: a sessão
- * acabou (expirou ou saiu em outra aba). Continuar perguntando geraria o alerta de
- * "permissão negada" a cada tick; a próxima ação do leitor pedirá login.
- */
-let sessionLost = false;
-
-/**
- * Handler de erro dos requests que o poller faz por conta própria. `.catch()` não
- * basta: `Application.requestErrorCatch` mostra o alerta antes de rejeitar, e este
- * hook é o único ponto de interceptação. 401 encerra o polling; 403 e 404 querem
- * dizer que o canal ou tópico não é mais visível, o que o websocket ou a próxima
- * navegação resolve. O resto vai para o handler padrão.
- */
-const backgroundErrorHandler = (error: { status?: number }): false | void => {
-  if (error?.status === 401) {
-    if (!sessionLost) {
-      sessionLost = true;
-      console.warn('[ramon-chat] session ended; live updates stopped');
-    }
-
-    return;
-  }
-
-  if (error?.status === 403 || error?.status === 404) return;
-
-  return false;
-};
-
-/**
  * Atualiza a lista de canais e o fim do canal aberto em intervalos. Roda sempre,
  * no ritmo do que o websocket comprovou (ver as constantes POLL_INTERVAL_*): um
  * socket inscrito que nunca entrega parece saudável daqui.
@@ -427,7 +399,7 @@ const backgroundErrorHandler = (error: { status?: number }): false | void => {
  * o documento visível.
  */
 function startPolling(): void {
-  if (polling) return;
+  if (polling || sessionLost()) return;
 
   polling = true;
   schedulePoll();
@@ -438,6 +410,15 @@ let pollTimer: number | null = null;
 function schedulePoll(): void {
   pollTimer = window.setTimeout(() => {
     poll();
+
+    // Sessão encerrada: nada mais a perguntar, então o loop para aqui. `polling`
+    // fica true para o fallback do websocket não ligar um loop novo.
+    if (sessionLost()) {
+      pollTimer = null;
+
+      return;
+    }
+
     schedulePoll();
   }, pollInterval());
 }
@@ -447,7 +428,7 @@ function schedulePoll(): void {
  * cliente desconectado não esperar um timeout agendado enquanto estava online.
  */
 function reschedulePolling(): void {
-  if (!polling) return;
+  if (!polling || sessionLost()) return;
 
   if (pollTimer !== null) window.clearTimeout(pollTimer);
 
@@ -468,7 +449,7 @@ let lastChannelPoll = 0;
 
 function poll(): void {
   if (document.hidden) return;
-  if (sessionLost) return;
+  if (sessionLost()) return;
   if (!chatState.channelsLoaded) return;
 
   const now = Date.now();
