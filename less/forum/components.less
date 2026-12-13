@@ -1172,6 +1172,26 @@ body.ChatFullPage {
     color: var(--chat-tombstone-color);
   }
 
+  // Mensagem de quem o leitor ignora (fof/ignore-users), recolhida. Mesmo tom
+  // da lápide, com o botão de revelar ao lado.
+  &-ignored {
+    .chat-flex-row(@chat-space-sm);
+
+    font-size: @chat-font-label;
+    font-style: italic;
+    color: var(--chat-tombstone-color);
+
+    .fas {
+      font-size: 0.9em;
+    }
+  }
+
+  &-reveal.Button {
+    padding: 0;
+    font-style: normal;
+    font-size: inherit;
+  }
+
   // Preview da resposta acima do corpo. É um botão (salta para a mensagem
   // respondida), então o chrome de botão do navegador sai.
   &-replyTo {

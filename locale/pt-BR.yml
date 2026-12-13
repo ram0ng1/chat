@@ -44,6 +44,7 @@ ramon-chat:
     direct_needs_participant: Escolha ao menos um usuário.
     direct_too_many: "{max, plural, one {Um grupo aceita no máximo # participante.} other {Um grupo aceita no máximo # participantes.}}"
     direct_unknown_user: Um desses usuários não existe.
+    direct_unavailable: Não é possível iniciar uma conversa com um desses usuários.
     stickers_not_allowed: Sem permissão para enviar stickers.
     members_empty: Escolha alguém para adicionar.
     members_too_many: "{max, plural, one {Adicione no máximo # usuário por vez.} other {Adicione no máximo # usuários por vez.}}"
@@ -161,6 +162,7 @@ ramon-chat:
       closed: Este canal está fechado. Não aceita novas mensagens.
       join_to_post: Entre no canal para enviar mensagens.
       moderators_only: Apenas moderadores podem enviar mensagens neste canal.
+      direct_unavailable: Você não pode mais enviar mensagens nesta conversa.
       archived: Este canal foi arquivado.
       archived_link: Ver a transcrição arquivada
       unarchive: Desarquivar
@@ -202,6 +204,8 @@ ramon-chat:
       deleted: Esta mensagem foi excluída.
       deleted_by_moderator: Esta mensagem foi removida por um moderador.
       deleted_by_named: "Esta mensagem foi removida por {username}."
+      ignored: Mensagem de um usuário que você ignora.
+      show_ignored: Mostrar
       reply: Responder
       reply_in_thread: Responder no tópico
       react: Reagir

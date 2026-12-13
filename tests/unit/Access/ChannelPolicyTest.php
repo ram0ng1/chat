@@ -19,6 +19,7 @@ use Ramon\Chat\ChannelUser;
 use Ramon\Chat\Schedule\ChannelSchedule;
 use Ramon\Chat\Schedule\NoCalendar;
 use Ramon\Chat\Service\ChannelOwnership;
+use Ramon\Chat\Service\IgnoredUsers;
 use Ramon\Chat\Tests\unit\QueryTestCase;
 
 /**
@@ -49,7 +50,17 @@ class ChannelPolicyTest extends QueryTestCase
             fn (string $key, $default = null) => $key === ChannelOwnership::SETTING ? $mode : true
         );
 
-        return new ChannelPolicy($settings, $cache ?? new VisibilityCache(), new ChannelOwnership($settings), new ChannelSchedule(new NoCalendar()));
+        // Sem fof/ignore-users aqui: ninguém ignora ninguém.
+        $ignored = Mockery::mock(IgnoredUsers::class);
+        $ignored->shouldReceive('isIgnoredByAnyone')->andReturn(false);
+
+        return new ChannelPolicy(
+            $settings,
+            $cache ?? new VisibilityCache(),
+            new ChannelOwnership($settings),
+            new ChannelSchedule(new NoCalendar()),
+            $ignored
+        );
     }
 
     /**

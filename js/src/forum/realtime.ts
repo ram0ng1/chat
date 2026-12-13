@@ -3,6 +3,7 @@ import app from 'flarum/forum/app';
 import chatState from './state/chat';
 import { playNotificationSound } from './utils/sound';
 import { backgroundErrorHandler, markSessionLost, sessionLost } from './utils/session';
+import { isFromIgnoredUser } from './utils/ignored';
 import type Message from '../common/models/Message';
 import type Channel from '../common/models/Channel';
 import { NotificationLevel } from '../common/models/Channel';
@@ -477,6 +478,9 @@ function queueReconcile(channelId: number, messageId: number): void {
  * Mensagens próprias não chegam aqui: `onMessage` só anuncia as dos outros.
  */
 function announce(data: MessagePayload, message: Message): void {
+  // Quem o leitor ignora (fof/ignore-users) não toca som nem notifica.
+  if (isFromIgnoredUser(message)) return;
+
   const channel = chatState.channel(data.channelId);
 
   if (channel?.isMuted()) return;

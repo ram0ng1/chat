@@ -15,6 +15,7 @@ use Flarum\User\User;
 use Ramon\Chat\Channel;
 use Ramon\Chat\Schedule\ChannelSchedule;
 use Ramon\Chat\Service\ChannelOwnership;
+use Ramon\Chat\Service\IgnoredUsers;
 
 /**
  * Permissões sobre canais. O Gate do Flarum só aplica o fallback de admin quando
@@ -27,7 +28,8 @@ class ChannelPolicy extends AbstractPolicy
         protected SettingsRepositoryInterface $settings,
         protected VisibilityCache $cache,
         protected ChannelOwnership $ownership,
-        protected ChannelSchedule $schedule
+        protected ChannelSchedule $schedule,
+        protected IgnoredUsers $ignored
     ) {
     }
 
@@ -76,7 +78,31 @@ class ChannelPolicy extends AbstractPolicy
         // Postar exige ser membro em qualquer canal: quem foi removido e guardou o
         // link não continua falando. Num canal público o composer vira o botão de
         // entrar; no canal para todos, `includes()` só é false para quem saiu.
-        return $channel->includes($actor) ? true : false;
+        if (! $channel->includes($actor)) {
+            return false;
+        }
+
+        return $this->ignoredInDirect($actor, $channel) ? false : true;
+    }
+
+    /**
+     * fof/ignore-users: numa conversa direta a dois, quem é ignorado pela outra
+     * pessoa não continua escrevendo, como nas mensagens privadas da FoF. Em grupo
+     * a regra vale ao abrir e ao convidar (DirectChannels, ChannelMembers): travar
+     * o grupo inteiro por causa de um membro puniria os outros.
+     */
+    protected function ignoredInDirect(User $actor, Channel $channel): bool
+    {
+        if (! $channel->isDirect() || ! $this->ignored->isIgnoredByAnyone($actor)) {
+            return false;
+        }
+
+        $others = $channel->memberships()
+            ->whereNull('left_at')
+            ->where('user_id', '!=', $actor->id)
+            ->pluck('user_id');
+
+        return $others->count() === 1 && $this->ignored->blocksAny($actor, $others);
     }
 
     public function join(User $actor, Channel $channel): ?bool
