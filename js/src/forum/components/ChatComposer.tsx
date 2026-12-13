@@ -372,6 +372,18 @@ export default class ChatComposer extends Component<ChatComposerAttrs> {
       );
     }
 
+    // Conversa direta sem permissão de postar: saiu dela, ou a outra pessoa o
+    // ignora (fof/ignore-users). Diz que não dá, sem dizer por quê, como a FoF faz
+    // nas mensagens privadas: ser ignorado não é anunciado.
+    if (channel.isDirect() && !channel.isClosed()) {
+      return (
+        <div className="ChatChannel-frozen">
+          <i className="fas fa-comment-slash" aria-hidden="true" />
+          <span>{app.translator.trans('ramon-chat.forum.channel.direct_unavailable')}</span>
+        </div>
+      );
+    }
+
     const key = channel.isClosed()
       ? 'ramon-chat.forum.channel.closed'
       : channel.postPermission() === 'moderators'

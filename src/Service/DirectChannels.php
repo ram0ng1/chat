@@ -33,7 +33,8 @@ class DirectChannels
         protected Events $events,
         protected Translator $translator,
         protected MembershipManager $memberships,
-        protected ActionThrottle $throttle
+        protected ActionThrottle $throttle,
+        protected IgnoredUsers $ignored
     ) {
     }
 
@@ -74,6 +75,15 @@ class DirectChannels
         if ($users->count() !== count($userIds)) {
             throw new ValidationException([
                 'userIds' => $this->translator->trans('ramon-chat.api.direct_unknown_user'),
+            ]);
+        }
+
+        // fof/ignore-users: quem ignora o ator não recebe conversa dele, nova ou
+        // reaberta. Mesma mensagem para qualquer motivo: ser ignorado não é
+        // anunciado.
+        if ($this->ignored->blocksAny($actor, $users->pluck('id'))) {
+            throw new ValidationException([
+                'userIds' => $this->translator->trans('ramon-chat.api.direct_unavailable'),
             ]);
         }
 

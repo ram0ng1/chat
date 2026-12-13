@@ -5,7 +5,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+- Integration with [fof/ignore-users](https://github.com/FriendsOfFlarum/ignore-users). Someone a member ignores can no longer start a direct conversation with them, invite them to a group conversation or keep writing in a one-to-one conversation they already had; the composer says the conversation no longer takes messages, without saying why. Group conversations that already exist keep working for everyone, as with private discussions in fof/byobu. Messages from users the reader ignores are collapsed, with a button to show them, and no longer play the notification sound. Ignoring stays one-way, and staff with "cannot be ignored" are unaffected.
+
 ### Fixed
+- After the session ends in another tab (sign-out or expiry), messages arriving over the websocket no longer trigger requests to `/api/chat-messages` that fail with `401` and show a "permission denied" alert for each one. The poller and the websocket now share one "session ended" state: the first `401` from any background request stops both.
 - The "clean up releases" workflow no longer deletes published releases or their git tags. It only prunes old release drafts, so every tagged version stays installable from Packagist.
 - Muting the chat notification sound now works. The preference is stored as a string, and the client only checked for `false`, so it never matched.
 - Archiving a channel now behaves like posting a discussion by hand. The core `Started` and `Posted` events fire for the transcript, so tag counters, mentions, subscriptions, notifications and search pick it up. They, and `ChannelWasArchived`, fire after the database commit, so a failing listener can no longer undo the archive.

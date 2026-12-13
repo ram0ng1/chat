@@ -25,6 +25,7 @@ import { ownAlert } from '../../common/utils/ownAlert';
 import { refreshMessageCapabilities } from '../realtime';
 import iconLabel from '../utils/iconLabel';
 import { loadFlagMessageModal, loadImageLightbox } from '../utils/lazy';
+import { isCollapsedAsIgnored, revealIgnored } from '../utils/ignored';
 
 export interface ChatMessageAttrs extends ComponentAttrs {
   message: Message;
@@ -53,6 +54,10 @@ export default class ChatMessage extends Component<ChatMessageAttrs> {
     const { message, previous, state } = this.attrs;
 
     const deleted = Boolean(message.isDeleted());
+    // fof/ignore-users: mensagem de quem o leitor ignora fica recolhida, como os
+    // posts nas discussões. A linha de meta continua (quem e quando); conteúdo,
+    // anexos, reações e ações só depois de revelar.
+    const ignored = !deleted && isCollapsedAsIgnored(message);
     // Denúncias abertas; só moderadores recebem.
     const reports = deleted ? 0 : Number(message.flagsCount() ?? 0);
 
@@ -73,6 +78,7 @@ export default class ChatMessage extends Component<ChatMessageAttrs> {
           'ChatMessage--flagged': reports > 0,
           'ChatMessage--mentioned': !deleted && message.mentionsActor(),
           'ChatMessage--selected': selected,
+          'ChatMessage--ignored': ignored,
           // Post do bot que anuncia algo de fora (hoje, só nova discussão). Só o
           // conteúdo vira card; o resto é uma mensagem comum.
           'ChatMessage--announcement': !deleted && message.isBot() && Boolean(message.systemKey()),
@@ -124,16 +130,40 @@ export default class ChatMessage extends Component<ChatMessageAttrs> {
             </div>
           )}
 
-          {this.replyPreview(message)}
-          {deleted ? this.tombstone(message) : this.content(message)}
+          {ignored ? null : this.replyPreview(message)}
+          {deleted ? this.tombstone(message) : ignored ? this.ignoredNotice(message) : this.content(message)}
           {/* Anexos antes das reações: a reação é sobre a mensagem inteira. Figurinhas
               usam o mesmo bloco. */}
-          {deleted ? null : this.uploads(message)}
-          {deleted ? null : this.reactions(message)}
+          {deleted || ignored ? null : this.uploads(message)}
+          {deleted || ignored ? null : this.reactions(message)}
           {deleted ? null : this.threadIndicator(message)}
         </div>
 
-        {state.selecting ? null : this.actions(message)}
+        {state.selecting || ignored ? null : this.actions(message)}
+      </div>
+    );
+  }
+
+  /**
+   * Linha recolhida de quem o leitor ignora (fof/ignore-users). Mantém o lugar,
+   * como a lápide, para as respostas a ela continuarem fazendo sentido, e quem
+   * quiser ler revela com um clique.
+   */
+  protected ignoredNotice(message: Message): Mithril.Children {
+    return (
+      <div className="ChatMessage-ignored">
+        <i className="fas fa-user-slash" aria-hidden="true" />
+        <span>{app.translator.trans('ramon-chat.forum.message.ignored')}</span>
+
+        <Button
+          className="Button Button--link ChatMessage-reveal"
+          onclick={(e: MouseEvent) => {
+            e.stopPropagation();
+            revealIgnored(message);
+          }}
+        >
+          {app.translator.trans('ramon-chat.forum.message.show_ignored')}
+        </Button>
       </div>
     );
   }
