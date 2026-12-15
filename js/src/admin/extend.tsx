@@ -207,6 +207,15 @@ export default [
     )
     .permission(
       () => ({
+        icon: 'fas fa-user-group',
+        label: trans('permissions.group_direct'),
+        permission: 'ramon-chat.groupDirect',
+      }),
+      'start',
+      93
+    )
+    .permission(
+      () => ({
         icon: 'fas fa-note-sticky',
         label: trans('permissions.send_stickers'),
         permission: 'ramon-chat.sendStickers',

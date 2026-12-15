@@ -89,6 +89,7 @@ const GLOBAL_PERMISSIONS = [
   'ramon-chat.use',
   'ramon-chat.accessPrivateChannels',
   'ramon-chat.startDirect',
+  'ramon-chat.groupDirect',
   'ramon-chat.mentionChannelWide',
   'ramon-chat.flagMessage',
   'ramon-chat.bypassSlowMode',

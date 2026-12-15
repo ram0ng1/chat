@@ -498,6 +498,11 @@ ramon-chat:
       submit_count: "Invite {count}"
       added: "{count, plural, one {Invitation sent to {names}.} other {# invitations sent: {names}.}}"
       failed: Those users could not be invited.
+      direct_title: Add to conversation
+      direct_intro: "Whoever you add joins {channel} right away and can read the whole conversation history."
+      direct_submit: Add
+      direct_submit_count: "Add {count}"
+      direct_added: "{count, plural, one {{names} joined the conversation.} other {# people joined the conversation: {names}.}}"
 
     emoji_picker:
       placeholder: Search emoji
@@ -817,6 +822,7 @@ ramon-chat:
       use: Use chat
       access_private_channels: See and join private channels
       start_direct: Start direct messages
+      group_direct: Start group direct messages (3+ people)
       create_channel: Create channels
       edit_channel: Edit any channel
       inspect_channels: "Inspect channels unnoticed: hidden membership, no announcement, no notification"

@@ -472,6 +472,11 @@ ramon-chat:
       submit_count: "Convidar {count}"
       added: "{count, plural, one {Convite enviado para {names}.} other {# convites enviados: {names}.}}"
       failed: Falha ao convidar esses usuários.
+      direct_title: Adicionar à conversa
+      direct_intro: "Quem você adicionar entra direto em {channel} e vê todo o histórico da conversa."
+      direct_submit: Adicionar
+      direct_submit_count: "Adicionar {count}"
+      direct_added: "{count, plural, one {{names} entrou na conversa.} other {# pessoas entraram na conversa: {names}.}}"
 
     emoji_picker:
       placeholder: Buscar emoji
@@ -788,6 +793,7 @@ ramon-chat:
       use: Usar chat
       access_private_channels: Ver e entrar em canais privados
       start_direct: Abrir mensagens diretas
+      group_direct: Abrir conversas diretas em grupo (3+ pessoas)
       create_channel: Criar canais
       edit_channel: Editar todo canal
       inspect_channels: "Inspecionar canais sem ser notado: entrada oculta, sem anúncio, sem notificação"
