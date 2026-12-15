@@ -3,6 +3,12 @@ export declare function setConnectionHandlers(handlers: {
     change: () => void;
 }): void;
 /**
+ * Há quanto tempo o socket está fora, em milissegundos; zero se conectado. Uma
+ * queda curta (troca de rede, deploy do daemon) volta sozinha, e cair no polling na
+ * hora punha cada aba aberta a consultar o servidor junto.
+ */
+export declare function realtimeDownForMs(): number;
+/**
  * Se o socket está conectado e comprovou entrega de ponta a ponta: o único estado
  * em que o polling é puro desperdício.
  */
@@ -26,6 +32,11 @@ export declare function realtimeBound(): boolean;
  * index.tsx).
  */
 export declare function realtimeDelivered(): boolean;
+/**
+ * Agenda a releitura pendente dos canais que estão na tela. Chamado a cada push,
+ * ao exibir um canal e ao voltar para a aba; sem nada pendente na tela, não faz nada.
+ */
+export declare function flushReconcile(): void;
 /**
  * Relê uma mensagem para as flags de permissão do ator virem do servidor. O Show
  * tem o mesmo `defaultInclude` da listagem e traz `deletedBy`, que permite à

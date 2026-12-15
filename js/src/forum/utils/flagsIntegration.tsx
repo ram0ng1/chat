@@ -24,6 +24,8 @@ import { authorName } from './bot';
 let reports: MessageFlag[] = [];
 let loaded = false;
 let loading = false;
+/** A lista fechou com a busca no ar: o resultado chega velho e não conta como carga. */
+let closedWhileLoading = false;
 
 /**
  * Caminhos no registro de módulos. Por string, e não `import`: um import direto
@@ -54,7 +56,8 @@ function load(): void {
     })
     .finally(() => {
       loading = false;
-      loaded = true;
+      loaded = !closedWhileLoading;
+      closedWhileLoading = false;
       m.redraw();
     });
 }
@@ -101,7 +104,11 @@ export default function bindFlagsIntegration(): void {
   // Ao fechar, a próxima abertura busca de novo: denúncias resolvidas somem e as
   // novas aparecem sem recarregar a página.
   extend(FLAG_LIST, 'onremove', function () {
-    if (!loading) loaded = false;
+    loaded = false;
+
+    // Sem isto, a resposta que chega depois marcaria a lista como carregada, e a
+    // próxima abertura mostraria o que já estava velho.
+    if (loading) closedWhileLoading = true;
   });
 
   // `override`, não `extend`: extend() descarta o retorno do callback, e

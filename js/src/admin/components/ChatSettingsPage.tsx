@@ -62,6 +62,7 @@ const SECTIONS: readonly Section[] = [
       'ramon-chat.channel_ownership',
       'ramon-chat.allow_archiving_channels',
       'ramon-chat.threading_default',
+      'ramon-chat.announce_open_channel_membership',
       'ramon-chat.direct_messages_provider',
     ],
   },

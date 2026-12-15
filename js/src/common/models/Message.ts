@@ -88,6 +88,7 @@ export default class Message extends Model {
 
   /** Remover a linha de vez, sem deixar tombstone. */
   canForceDelete = Model.attribute<boolean>('canForceDelete');
+  canRestore = Model.attribute<boolean>('canRestore');
 
   // ── Relações ──
   user = Model.hasOne<User | null>('user');

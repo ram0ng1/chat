@@ -13,6 +13,7 @@ use Flarum\Foundation\ValidationException;
 use Flarum\Locale\Translator;
 use Flarum\User\User;
 use Illuminate\Contracts\Events\Dispatcher as Events;
+use Illuminate\Support\Collection;
 use Ramon\Chat\Channel;
 use Ramon\Chat\ChannelUser;
 use Ramon\Chat\Event\InviteWasCancelled;
@@ -166,6 +167,14 @@ class ChannelMembers
                 ->merge($channel->invites()->pluck('user_id'));
             $newcomers = $users->pluck('id')->diff($present);
 
+            $active = $channel->memberships()->whereNull('left_at')->pluck('user_id');
+
+            // Conversa com mais de duas pessoas é grupo, e grupo tem permissão
+            // própria (`ramon-chat.groupDirect`).
+            if ($active->merge($newcomers)->unique()->count() > 2 && ! $actor->can('groupDirect')) {
+                throw new ForbiddenException();
+            }
+
             if ($present->unique()->count() + $newcomers->count() > Channel::MAX_DIRECT_PARTICIPANTS) {
                 throw new ValidationException([
                     'userIds' => $this->translator->trans('ramon-chat.api.direct_too_many', [
@@ -197,6 +206,16 @@ class ChannelMembers
             }
         }
 
+        // Conversa direta não usa convite: só participantes ativos a enxergam
+        // (ScopeChannelVisibility), então o convite ficaria invisível para quem o
+        // recebe. A pessoa entra direto, como quem abre a conversa já faz com os
+        // outros participantes.
+        if ($channel->isDirect()) {
+            $this->addToDirect($channel, $actor, $users);
+
+            return;
+        }
+
         $invited = $this->invitations->invite($channel, $users, $actor);
 
         foreach ($invited as $invite) {
@@ -205,6 +224,46 @@ class ChannelMembers
 
         if ($invited !== []) {
             $this->events->dispatch(new UsersWereInvited($channel, $actor, $invited));
+        }
+    }
+
+    /**
+     * Põe as pessoas na conversa direta. Quem saiu dela não volta pela mão de
+     * outro: sair de conversa direta é definitivo (DirectChannels::findExisting).
+     *
+     * @param  Collection<int, User>  $users
+     *
+     * @throws ValidationException
+     */
+    protected function addToDirect(Channel $channel, User $actor, Collection $users): void
+    {
+        $left = $channel->memberships()->whereNotNull('left_at')
+            ->whereIn('user_id', $users->pluck('id'))->exists();
+
+        if ($left) {
+            throw new ValidationException([
+                'userIds' => $this->translator->trans('ramon-chat.api.direct_unavailable'),
+            ]);
+        }
+
+        $joined = [];
+
+        foreach ($users as $user) {
+            $membership = $this->memberships->join($channel, $user);
+
+            if ($membership->wasRecentlyCreated) {
+                $joined[] = $user;
+            }
+        }
+
+        if ($joined === []) {
+            return;
+        }
+
+        $channel->refreshMetadata()->save();
+
+        foreach ($joined as $user) {
+            $this->events->dispatch(new UserJoinedChannel($channel, $user, $actor));
         }
     }
 

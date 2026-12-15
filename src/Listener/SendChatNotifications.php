@@ -12,8 +12,11 @@ namespace Ramon\Chat\Listener;
 use Flarum\Notification\AlertableInterface;
 use Flarum\Notification\Blueprint\BlueprintInterface;
 use Flarum\Notification\MailableInterface;
+use Flarum\Notification\Notification;
 use Flarum\Notification\NotificationSyncer;
 use Flarum\User\User;
+use Illuminate\Contracts\Cache\Repository as Cache;
+use Carbon\Carbon;
 use Psr\Log\LoggerInterface;
 use Ramon\Chat\Access\PermissionSetVisibility;
 use Ramon\Chat\Access\ScopeMessageVisibility;
@@ -22,6 +25,7 @@ use Ramon\Chat\Event\MessageWasSent;
 use Ramon\Chat\Message;
 use Ramon\Chat\Notification\ChatMentionBlueprint;
 use Ramon\Chat\Notification\ChatMessageBlueprint;
+use Ramon\Chat\Notification\DirectMessageBlueprint;
 use Ramon\Chat\Service\UnreadTracker;
 use Ramon\Chat\ThreadUser;
 
@@ -32,10 +36,17 @@ use Ramon\Chat\ThreadUser;
  */
 class SendChatNotifications
 {
+    /** Uma conversa toca o sino de alguém no máximo uma vez nesse intervalo. */
+    public const DIRECT_BELL_COOLDOWN = 600;
+
+    /** Quem leu a conversa há menos que isso provavelmente está com ela aberta. */
+    public const DIRECT_BELL_READING = 60;
+
     public function __construct(
         protected NotificationSyncer $notifications,
         protected UnreadTracker $unread,
-        protected LoggerInterface $log
+        protected LoggerInterface $log,
+        protected Cache $cache
     ) {
     }
 
@@ -69,6 +80,10 @@ class SendChatNotifications
 
         if ($mailable !== []) {
             $this->dispatch(new ChatMentionBlueprint($message), $mailable);
+        }
+
+        if ($channel->isDirect()) {
+            $this->ringDirect($message);
         }
 
         // Resolver observadores custa uma varredura das memberships e uma consulta
@@ -122,6 +137,72 @@ class SendChatNotifications
         if ($watchers !== []) {
             $this->dispatch(new ChatMessageBlueprint($message), $watchers);
         }
+    }
+
+    /**
+     * O sino de mensagem direta. Toca para quem estava em dia com a conversa (a
+     * primeira não lida), não a leu no último minuto (quem está com ela aberta já
+     * vê a mensagem) e não ouviu esta conversa tocar nos últimos minutos. Uma
+     * rajada de mensagens vira uma notificação, e conversar não enche o sino.
+     */
+    protected function ringDirect(Message $message): void
+    {
+        $sender = $message->user;
+
+        // Resposta em thread tem o próprio acompanhamento.
+        if ($sender === null || $message->thread_id !== null) {
+            return;
+        }
+
+        $readingSince = Carbon::now()->subSeconds(self::DIRECT_BELL_READING);
+
+        $candidateIds = ChannelUser::query()
+            ->where('channel_id', $message->channel_id)
+            ->whereNull('left_at')
+            ->where('user_id', '!=', $sender->id)
+            ->where('muted', false)
+            ->where('notification_level', '!=', ChannelUser::LEVEL_NEVER)
+            // recordNewMessage() já contou esta mensagem.
+            ->where('unread_count', 1)
+            ->where(fn ($q) => $q->whereNull('last_viewed_at')->orWhere('last_viewed_at', '<', $readingSince))
+            ->pluck('user_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        $recipients = array_values(array_filter(
+            $this->recipientsFor($message, $candidateIds, isMention: false),
+            fn (User $user) => $this->cache->add(
+                'ramon-chat.direct-bell.'.$message->channel_id.'.'.$user->id,
+                1,
+                self::DIRECT_BELL_COOLDOWN
+            )
+        ));
+
+        if ($recipients === []) {
+            return;
+        }
+
+        /** @var \Ramon\Chat\Channel $channel */
+        $channel = $message->channel;
+        $blueprint = new DirectMessageBlueprint($channel, $sender);
+        $recipientIds = array_map(fn (User $user) => (int) $user->id, $recipients);
+
+        // A linha lida de antes voltaria lida: o syncer só a desapaga. Some, e a
+        // nova chega como não lida.
+        Notification::matchingBlueprint($blueprint)->whereIn('user_id', $recipientIds)->delete();
+
+        // `sync()` apaga a linha de quem não está na lista; quem ainda tem a sua
+        // (outro participante do grupo) continua na lista, intocado.
+        $keep = Notification::matchingBlueprint($blueprint)
+            ->where('is_deleted', false)
+            ->pluck('user_id')
+            ->map(fn ($id) => (int) $id)
+            ->diff($recipientIds)
+            ->all();
+
+        $others = $keep === [] ? [] : User::query()->whereKey($keep)->get()->all();
+
+        $this->dispatch($blueprint, array_merge($recipients, $others));
     }
 
     /**

@@ -58,6 +58,12 @@ class UnreadTracker
      */
     public function recordNewMessage(Message $message): void
     {
+        // Linha de sistema ("fulano entrou") não é não lida: em canal cheio, as
+        // entradas e saídas acenderiam o badge o dia todo.
+        if ($message->isSystem()) {
+            return;
+        }
+
         // Instruções separadas, como em unreadOf(): os where* são tipados como query
         // builder e perderiam o Eloquent que narrowToMentioned() recebe.
         $base = ChannelUser::query();
@@ -106,6 +112,7 @@ class UnreadTracker
             ->where('channel_id', $membership->channel_id)
             ->where('id', '>', $lastRead)
             ->whereNull('deleted_at')
+            ->where('type', '!=', Message::TYPE_SYSTEM)
             ->where(function ($q) use ($membership) {
                 $q->whereNull('user_id')
                     ->orWhere('user_id', '!=', $membership->user_id);
@@ -143,6 +150,10 @@ class UnreadTracker
      */
     public function forgetMessage(Message $message, int $channelId): void
     {
+        if ($message->isSystem()) {
+            return;
+        }
+
         if ($message->isDeleted() && ! $message->wasChanged('deleted_at')) {
             return;
         }
@@ -170,7 +181,7 @@ class UnreadTracker
      */
     public function addMovedMessage(Message $message, int $channelId): void
     {
-        if ($message->isDeleted()) {
+        if ($message->isDeleted() || $message->isSystem()) {
             return;
         }
 
@@ -327,6 +338,7 @@ class UnreadTracker
             ->where('channel_id', $membership->channel_id)
             ->where('id', '>', $membership->last_read_message_id ?? 0)
             ->whereNull('deleted_at')
+            ->where('type', '!=', Message::TYPE_SYSTEM)
             ->where(function ($q) use ($membership) {
                 $q->whereNull('user_id')
                     ->orWhere('user_id', '!=', $membership->user_id);

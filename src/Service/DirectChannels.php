@@ -11,6 +11,7 @@ namespace Ramon\Chat\Service;
 
 use Flarum\Foundation\ValidationException;
 use Flarum\Locale\Translator;
+use Flarum\User\Exception\PermissionDeniedException;
 use Flarum\User\User;
 use Illuminate\Contracts\Events\Dispatcher as Events;
 use Ramon\Chat\Channel;
@@ -66,6 +67,11 @@ class DirectChannels
                     'max' => self::MAX_PARTICIPANTS,
                 ]),
             ]);
+        }
+
+        // Mais de um outro participante é grupo, que tem permissão própria.
+        if (count($userIds) > 1 && ! $actor->can('groupDirect')) {
+            throw new PermissionDeniedException();
         }
 
         // Só usuários visíveis ao ator: um id escondido por regra de outra

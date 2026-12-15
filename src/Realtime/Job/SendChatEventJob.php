@@ -40,6 +40,13 @@ class SendChatEventJob extends AbstractJob
     public const AUDIENCE_BATCH = 500;
 
     /**
+     * Começo do nome do canal privado de cada usuário, conforme o websocket do
+     * fórum (ver Realtime\Driver). Público para o ChatBroadcaster preencher antes de
+     * despachar; o padrão é o do flarum/realtime, que um job já na fila espera.
+     */
+    public string $userChannelPrefix = 'private-user=';
+
+    /**
      * @param  array<string, mixed>  $payload
      * @param  int|null  $channelId     Distribui aos membros deste canal.
      * @param  int|null  $userId        Ou entrega só a este usuário.
@@ -87,7 +94,7 @@ class SendChatEventJob extends AbstractJob
     {
         // O Pusher limita o trigger a 100 canais por chamada.
         foreach ($recipients->chunk(100) as $chunk) {
-            $channels = $chunk->map(fn (int $id) => 'private-user='.$id)->values()->all();
+            $channels = $chunk->map(fn (int $id) => $this->userChannelPrefix.$id)->values()->all();
 
             try {
                 $pusher->trigger($channels, $this->event, $this->payload);
