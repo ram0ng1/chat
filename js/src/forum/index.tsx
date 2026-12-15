@@ -20,6 +20,7 @@ import ChatState from './state/ChatState';
 import ChatNavButton from './components/ChatNavButton';
 import ChatDrawer, { loadDrawerPanel } from './components/ChatDrawer';
 import ChannelInviteNotification from './components/ChannelInviteNotification';
+import DirectMessageNotification from './components/DirectMessageNotification';
 import ChannelInviteDeclinedNotification from './components/ChannelInviteDeclinedNotification';
 import MessageFlaggedNotification from './components/MessageFlaggedNotification';
 import ModeratorPromotedNotification from './components/ModeratorPromotedNotification';
@@ -59,6 +60,7 @@ export {
   ChatDrawer,
   ChannelInviteNotification,
   ChannelInviteDeclinedNotification,
+  DirectMessageNotification,
   MessageFlaggedNotification,
   ModeratorPromotedNotification,
   OwnershipTransferNotification,
@@ -183,6 +185,12 @@ app.initializers.add('ramon-chat', () => {
   // Os componentes dos alertas vêm de ./extend; aqui fica a linha nas preferências
   // de notificação.
   extend('flarum/forum/components/NotificationGrid', 'notificationTypes', function (items: ItemList<unknown>) {
+    items.add('chatDirectMessage', {
+      name: 'chatDirectMessage',
+      icon: 'fas fa-paper-plane',
+      label: app.translator.trans('ramon-chat.forum.settings.notify_direct_message'),
+    });
+
     items.add('chatChannelInvite', {
       name: 'chatChannelInvite',
       icon: 'fas fa-envelope-open',

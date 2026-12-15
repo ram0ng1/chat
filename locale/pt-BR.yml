@@ -653,6 +653,7 @@ ramon-chat:
       message_flagged: "{username} denunciou uma mensagem em {channel}"
       channel_invite: "{username} convidou você para {channel}"
       channel_invite_declined: "{username} recusou seu convite para {channel}"
+      direct_message: "{username} mandou mensagem para você"
       moderator_promoted: "{username} fez de você moderador de {channel}"
       ownership_transfer: "{username} quer passar {channel} para você"
       ownership_transfer_declined: "{username} recusou assumir {channel}"
@@ -678,6 +679,7 @@ ramon-chat:
       notify_channel_invite: Alguém me convida para um canal de chat
       notify_channel_invite_declined: Alguém recusa meu convite para um canal de chat
 
+      notify_direct_message: Alguém me manda uma mensagem direta no chat
       notify_moderator_promoted: Alguém me torna moderador de um canal de chat
       notify_ownership_transfer: Alguém me oferece a posse de um canal de chat
       notify_ownership_transfer_declined: Alguém recusa assumir meu canal de chat

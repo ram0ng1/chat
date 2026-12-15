@@ -679,6 +679,7 @@ ramon-chat:
       message_flagged: "{username} reported a message in {channel}"
       channel_invite: "{username} invited you to {channel}"
       channel_invite_declined: "{username} declined your invitation to {channel}"
+      direct_message: "{username} sent you a message"
       moderator_promoted: "{username} made you a moderator of {channel}"
       ownership_transfer: "{username} wants to transfer {channel} to you"
       ownership_transfer_declined: "{username} declined to take over {channel}"
@@ -704,6 +705,7 @@ ramon-chat:
       notify_channel_invite: Someone invites me to a chat channel
       notify_channel_invite_declined: Someone declines my invitation to a chat channel
 
+      notify_direct_message: Someone sends me a direct message in chat
       notify_moderator_promoted: Someone makes me a moderator of a chat channel
       notify_ownership_transfer: Someone offers me ownership of a chat channel
       notify_ownership_transfer_declined: Someone declines to take over my chat channel

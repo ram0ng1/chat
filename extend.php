@@ -223,6 +223,10 @@ return [
         // Só e-mail: o chat mostra as próprias menções, sem poluir o sino do Flarum.
         ->type(Notification\ChatMentionBlueprint::class, ['email'])
 
+        // Mensagem direta no sino, sem o texto. Ligado por padrão; cada pessoa
+        // desliga na grade de notificações.
+        ->type(Notification\DirectMessageBlueprint::class, ['alert'])
+
         // Sem canais; registrado só para linhas antigas continuarem resolvíveis.
         ->type(Notification\ChatMessageBlueprint::class, [])
         // Convite e recusa: só alerta, não justificam e-mail.

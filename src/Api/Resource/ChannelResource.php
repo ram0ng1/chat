@@ -9,6 +9,7 @@
 
 namespace Ramon\Chat\Api\Resource;
 
+use Carbon\Carbon;
 use Flarum\Api\Context;
 use Flarum\Api\Endpoint;
 use Flarum\Api\Resource\AbstractDatabaseResource;
@@ -16,6 +17,7 @@ use Flarum\Api\Schema;
 use Flarum\Api\Sort\SortColumn;
 use Flarum\Foundation\ValidationException;
 use Flarum\Locale\Translator;
+use Flarum\Notification\Notification;
 use Flarum\User\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -30,6 +32,7 @@ use Ramon\Chat\Access\VisibilityCache;
 use Ramon\Chat\Channel;
 use Ramon\Chat\ChannelRank;
 use Ramon\Chat\ChannelUser;
+use Ramon\Chat\Notification\DirectMessageBlueprint;
 use Ramon\Chat\Schedule\CalendarEvents;
 use Ramon\Chat\Schedule\ChannelSchedule;
 use Ramon\Chat\Schedule\OpeningHours;
@@ -312,6 +315,16 @@ class ChannelResource extends AbstractDatabaseResource
                         $actor,
                         $upTo === null ? null : (int) $upTo
                     );
+
+                    // Quem leu a conversa já viu o que o sino anunciava.
+                    if ($channel->isDirect()) {
+                        Notification::query()
+                            ->where('user_id', $actor->id)
+                            ->where('type', DirectMessageBlueprint::getType())
+                            ->where('subject_id', $channel->id)
+                            ->whereNull('read_at')
+                            ->update(['read_at' => Carbon::now()]);
+                    }
                 })
                 ->response(fn () => new EmptyResponse(204)),
 
