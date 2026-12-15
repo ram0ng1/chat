@@ -116,6 +116,19 @@ function realtimeApp(): RealtimeApp {
 }
 
 /**
+ * O que o flarum/pusher pendura em `app.pusher`: uma Promise criada no `mount` dele,
+ * com o canal privado do usuário já inscrito (`private-user<id>`, sem o `=` do
+ * flarum/realtime). Serve também ao Soketi, que fala o mesmo protocolo.
+ */
+interface PusherBinding {
+  channels: { user: PusherChannel | null };
+  pusher: { connection?: PusherConnection };
+}
+
+/** A conexão do flarum/pusher, quando é ele o websocket; ver watchConnection(). */
+let pusherConnection: PusherConnection | null = null;
+
+/**
  * Payload de cada evento, como BroadcastListener o monta. Um handler registrado em
  * `bindTo()` com o tipo errado não compila.
  */
@@ -225,7 +238,7 @@ export function setConnectionHandlers(handlers: { reconnect: () => void; change:
 function watchConnection(): void {
   if (watching) return;
 
-  const connection = realtimeApp().websocket?.connection;
+  const connection = pusherConnection ?? realtimeApp().websocket?.connection;
 
   if (!connection?.bind) return;
 
@@ -301,7 +314,9 @@ function userChannel(): PusherChannel | null {
  * isso, chegar milissegundos antes rebaixaria o cliente ao polling de vez.
  */
 export function bindRealtime(): boolean {
-  if (!('flarum-realtime' in (flarum.extensions ?? {}))) return false;
+  if (!('flarum-realtime' in (flarum.extensions ?? {}))) {
+    return 'flarum-pusher' in (flarum.extensions ?? {}) ? bindViaPusher() : false;
+  }
 
   // O caminho oficial e o mais rápido. O flarum/realtime registra `RealtimeState`
   // no topo do bundle do fórum (fora de initializer e de chunk lazy) justamente para
@@ -362,6 +377,53 @@ function bindViaRealtimeState(): boolean {
     // Realtime antigo ou registro sem a entrada; quem chama lê o canal da instância.
     return false;
   }
+}
+
+/**
+ * Liga os eventos pelo flarum/pusher (Pusher ou Soketi). `app.pusher` nasce no
+ * `mount` dele, e a ordem das extensões não é garantida: espera por ele um pouco,
+ * como o caminho do flarum/realtime, antes de cair no polling.
+ */
+function bindViaPusher(): boolean {
+  const attach = (pending: Promise<PusherBinding>) =>
+    pending
+      .then((binding) => {
+        pusherConnection = binding.pusher?.connection ?? null;
+        bindTo(binding.channels?.user);
+
+        if (!bound) startPollingFallback();
+      })
+      .catch(() => startPollingFallback());
+
+  const current = () => (app as unknown as { pusher?: Promise<PusherBinding> }).pusher;
+
+  const ready = current();
+
+  if (ready) {
+    attach(ready);
+
+    return true;
+  }
+
+  let attempts = 0;
+
+  const timer = window.setInterval(() => {
+    attempts++;
+
+    const pending = current();
+
+    if (pending) {
+      window.clearInterval(timer);
+      attach(pending);
+    } else if (attempts >= 40) {
+      window.clearInterval(timer);
+      console.warn('[ramon-chat] websocket unavailable; falling back to polling');
+      startPollingFallback();
+    }
+  }, 100);
+
+  // Reportado como ligado pelo mesmo motivo de bindRealtime().
+  return true;
 }
 
 /** Definido por index.tsx para o retry iniciar o polling sem import circular. */

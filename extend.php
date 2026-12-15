@@ -14,6 +14,7 @@ namespace Ramon\Chat;
 use Flarum\Api\Resource\ForumResource;
 use Flarum\Api\Resource\UserResource;
 use Flarum\Extend;
+use Flarum\Extension\ExtensionManager;
 use Flarum\Foundation\Paths;
 use Flarum\Http\UrlGenerator;
 use Flarum\User\User;
@@ -335,11 +336,12 @@ return [
                 ->listen(\Flarum\Post\Event\Posted::class, Listener\AnnounceDiscussions::class),
         ]),
 
-    // ── Realtime (flarum/realtime) ──
+    // ── Realtime (flarum/realtime ou flarum/pusher) ──
     // Payloads vão ao canal privado de cada usuário, nunca ao `public`: é uma
-    // fronteira de privacidade (ver Realtime\ChatBroadcaster).
+    // fronteira de privacidade (ver Realtime\ChatBroadcaster). Os dois drivers falam o
+    // protocolo do Pusher; o nome do canal muda (ver Realtime\Driver).
     (new Extend\Conditional())
-        ->whenExtensionEnabled('flarum-realtime', fn () => [
+        ->when(fn (ExtensionManager $extensions) => Realtime\Driver::active($extensions), fn () => [
             (new Extend\Event())
                 ->listen(Event\MessageWasSent::class, Realtime\BroadcastListener::class.'@whenMessageSent')
                 ->listen(Event\MessageWasEdited::class, Realtime\BroadcastListener::class.'@whenMessageChanged')

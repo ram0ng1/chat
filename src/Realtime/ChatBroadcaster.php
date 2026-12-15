@@ -9,6 +9,7 @@
 
 namespace Ramon\Chat\Realtime;
 
+use Flarum\Extension\ExtensionManager;
 use Flarum\Settings\SettingsRepositoryInterface;
 use Illuminate\Contracts\Bus\Dispatcher as Bus;
 use Illuminate\Contracts\Container\Container;
@@ -19,9 +20,10 @@ use Ramon\Chat\Channel;
 use Ramon\Chat\Realtime\Job\SendChatEventJob;
 
 /**
- * Entrega eventos do chat pelo websocket do flarum/realtime. Nunca usa o canal
- * `public`, que todo cliente conectado (até visitante) assina: cada payload vai
- * para os `private-user=<id>` de quem pode ver o canal.
+ * Entrega eventos do chat pelo websocket do fórum: flarum/realtime ou flarum/pusher
+ * (Pusher, Soketi). Nunca usa o canal `public`, que todo cliente conectado (até
+ * visitante) assina: cada payload vai para o canal privado de cada pessoa que pode
+ * ver o canal, no formato do driver ativo (ver Driver).
  *
  * O job roda na hora por padrão: na fila `database` do Flarum o worker roda uma
  * vez por minuto, e chat não espera um minuto. `ramon-chat.queue_realtime` manda
@@ -34,7 +36,8 @@ class ChatBroadcaster
         protected Bus $bus,
         protected Queue $queue,
         protected SettingsRepositoryInterface $settings,
-        protected LoggerInterface $log
+        protected LoggerInterface $log,
+        protected ExtensionManager $extensions
     ) {
     }
 
@@ -100,6 +103,8 @@ class ChatBroadcaster
         if (! class_exists(Pusher::class) || ! $this->container->bound(Pusher::class)) {
             return;
         }
+
+        $job->userChannelPrefix = Driver::userChannelPrefix($this->extensions);
 
         try {
             // Só fila com worker contínuo; em `sync` e `database` roda aqui.
