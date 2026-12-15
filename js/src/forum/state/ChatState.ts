@@ -834,9 +834,16 @@ export default class ChatState {
     return this.channels.filter((c) => c.isCategory());
   }
 
-  /** Canais diretos e de grupo, para a seção "Mensagens diretas". */
+  /**
+   * Canais diretos e de grupo, para a seção "Mensagens diretas". A conversa com
+   * movimento mais recente sobe, como numa caixa de entrada: a lista vem do
+   * servidor nessa ordem, mas mensagens chegadas depois (push, envio) só mudam
+   * os atributos, então a ordem é refeita a cada leitura.
+   */
   directChannels(): Channel[] {
-    return this.channels.filter((c) => c.isDirect());
+    const activity = (c: Channel) => (c.lastMessageAt() ?? c.createdAt())?.getTime() ?? 0;
+
+    return this.channels.filter((c) => c.isDirect()).sort((a, b) => activity(b) - activity(a) || Number(b.id()) - Number(a.id()));
   }
 
   /**
@@ -1468,6 +1475,8 @@ export default class ChatState {
         channel.pushAttributes({
           unreadCount: 0,
           lastReadMessageId: Number(message.id()),
+          lastMessageId: Number(message.id()),
+          lastMessageAt: message.attribute('createdAt'),
         });
       }
 
