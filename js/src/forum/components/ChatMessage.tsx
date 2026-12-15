@@ -180,6 +180,7 @@ export default class ChatMessage extends Component<ChatMessageAttrs> {
         <div className="ChatMessage-tombstone">
           <span>{app.translator.trans('ramon-chat.forum.message.deleted')}</span>
 
+          {this.restoreButton(message)}
           {this.purgeButton(message)}
         </div>
       );
@@ -200,6 +201,7 @@ export default class ChatMessage extends Component<ChatMessageAttrs> {
             : app.translator.trans('ramon-chat.forum.message.deleted_by_moderator')}
         </span>
 
+        {this.restoreButton(message)}
         {this.purgeButton(message)}
       </div>
     );
@@ -235,6 +237,37 @@ export default class ChatMessage extends Component<ChatMessageAttrs> {
    * Remove a linha de vez. Fica na lápide, não na barra de hover, longe de
    * "responder" e "reagir", por ser irreversível.
    */
+  /** Desfaz a exclusão: o texto volta para todos, como estava. */
+  protected restoreButton(message: Message): Mithril.Children {
+    if (!message.canRestore()) return null;
+
+    return (
+      <Button
+        className="Button Button--flat Button--icon ChatMessage-restore"
+        icon="fas fa-rotate-left"
+        {...iconLabel(app.translator.trans('ramon-chat.forum.message.restore', {}, true))}
+        onclick={() => this.restore(message)}
+      />
+    );
+  }
+
+  protected async restore(message: Message): Promise<void> {
+    try {
+      const payload = await app.request<any>({
+        method: 'POST',
+        url: `${app.forum.attribute('apiUrl')}/chat-messages/${message.id()}/restore`,
+        ...ownAlert,
+      });
+
+      app.store.pushPayload(payload);
+      refreshMessageCapabilities(Number(message.id()));
+    } catch (e) {
+      app.alerts.show({ type: 'error' }, app.translator.trans('ramon-chat.forum.message.restore_failed'));
+    } finally {
+      m.redraw();
+    }
+  }
+
   protected purgeButton(message: Message): Mithril.Children {
     if (!message.canForceDelete()) return null;
 

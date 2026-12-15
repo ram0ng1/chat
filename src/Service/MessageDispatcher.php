@@ -209,13 +209,27 @@ class MessageDispatcher
      *
      * @param  (callable(Message): void)|null  $alongside  escrita que precisa entrar
      *                                                     junto (ex.: a entrega do webhook)
+     * @param  bool  $mentions  resolve as menções do texto; `@here`/`@all` só
+     *                          onde o canal os aceita
      */
-    public function sendAs(Channel $channel, Message $message, ?User $actor, ?callable $alongside = null): Message
+    public function sendAs(Channel $channel, Message $message, ?User $actor, ?callable $alongside = null, bool $mentions = false): Message
     {
-        $message = Message::query()->getConnection()->transaction(function () use ($channel, $message, $alongside) {
+        $message = Message::query()->getConnection()->transaction(function () use ($channel, $message, $alongside, $mentions) {
             $message->save();
 
             $message->setRelation('channel', $channel);
+
+            // Antes das não lidas, que contam as menções. As regras estruturais de
+            // ChannelPolicy::mentionChannelWide valem para quem não tem conta: o
+            // canal aceita @here/@all, e não é um canal para todos, onde @all
+            // chamaria o fórum inteiro.
+            if ($mentions) {
+                $this->mentions->sync(
+                    $message,
+                    (bool) $channel->allow_channel_wide_mentions && ! $channel->isForEveryone()
+                );
+                $message->unsetRelation('mentions');
+            }
 
             $channel->recordNewMessage($message);
 

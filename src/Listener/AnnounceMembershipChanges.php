@@ -9,6 +9,7 @@
 
 namespace Ramon\Chat\Listener;
 
+use Flarum\Settings\SettingsRepositoryInterface;
 use Psr\Log\LoggerInterface;
 use Ramon\Chat\Channel;
 use Ramon\Chat\Event\UserJoinedChannel;
@@ -30,7 +31,8 @@ class AnnounceMembershipChanges
 {
     public function __construct(
         protected MessageDispatcher $dispatcher,
-        protected LoggerInterface $log
+        protected LoggerInterface $log,
+        protected SettingsRepositoryInterface $settings
     ) {
     }
 
@@ -74,6 +76,10 @@ class AnnounceMembershipChanges
             return;
         }
 
+        if ($this->isOpenDoor($event->channel)) {
+            return;
+        }
+
         $this->announce($event->channel, 'user_joined', [
             'userId' => (int) $event->user->id,
         ]);
@@ -87,9 +93,26 @@ class AnnounceMembershipChanges
             return;
         }
 
+        if ($this->isOpenDoor($event->channel)) {
+            return;
+        }
+
         $this->announce($event->channel, 'user_left', [
             'userId' => (int) $event->user->id,
         ]);
+    }
+
+    /**
+     * Canal público de categoria com os anúncios desligados no admin: qualquer um
+     * entra e sai sem pedir, e num fórum grande essas linhas viram a maior parte
+     * do canal. Convite aceito e adição por outra pessoa
+     * continuam narrados.
+     */
+    protected function isOpenDoor(Channel $channel): bool
+    {
+        return $channel->isCategory()
+            && ! $channel->isPrivate()
+            && ! (bool) $this->settings->get('ramon-chat.announce_open_channel_membership', true);
     }
 
     /**

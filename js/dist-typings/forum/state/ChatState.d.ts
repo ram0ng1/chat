@@ -146,6 +146,12 @@ export default class ChatState {
     resumeDrawer(): boolean;
     setDrawerCollapsed(collapsed: boolean): void;
     /** Registra o canal em exibição, para o reload reabrir o mesmo. */
+    /**
+     * Se o canal está mesmo na tela: aberto na página do chat ou na gaveta aberta e
+     * expandida, com a aba visível. Ser só o `activeChannelId` não basta: ele fica
+     * guardado com a gaveta fechada e com a aba em segundo plano.
+     */
+    isOnScreen(channelId: number): boolean;
     setActiveChannel(channelId: number | null): void;
     /** Se o payload de boot já foi lido; só vale uma vez. */
     private bootHydrated;
@@ -275,7 +281,12 @@ export default class ChatState {
     channel(id: number | null): Channel | null;
     /** Canais de categoria, para a seção "Canais" da sidebar. */
     categoryChannels(): Channel[];
-    /** Canais diretos e de grupo, para a seção "Mensagens diretas". */
+    /**
+     * Canais diretos e de grupo, para a seção "Mensagens diretas". A conversa com
+     * movimento mais recente sobe, como numa caixa de entrada: a lista vem do
+     * servidor nessa ordem, mas mensagens chegadas depois (push, envio) só mudam
+     * os atributos, então a ordem é refeita a cada leitura.
+     */
     directChannels(): Channel[];
     /**
      * Canais com não lidas e quantas menções pendentes. Prefere a lista carregada, que
@@ -325,6 +336,12 @@ export default class ChatState {
      * Se falhar, o snapshot fica sem revalidar; os cursores `greaterThan` e
      * `updatedSince` do poller o alcançam no próximo tick.
      */
+    /**
+     * Descarta o histórico do canal e carrega a página mais nova de novo. Para quando
+     * chegou mais por push do que uma releitura cobre, com o canal fora da tela: um
+     * remendo deixaria no meio mensagens sem as flags do leitor.
+     */
+    revalidate(channelId: number): void;
     private revalidateStream;
     /**
      * Janela de mensagens própria de um tópico, por id. Separada de `streams` porque o
@@ -419,6 +436,17 @@ export default class ChatState {
      * para decidir se transmite.
      */
     markRead(channelId: number): void;
+    /** Maior id lido ainda não enviado, por canal. */
+    private pendingReads;
+    private readTimers;
+    private queueRead;
+    /**
+     * Manda já os recibos pendentes. Na saída da página (`keepalive`) vai por `fetch`,
+     * que o navegador termina mesmo com a página fechando; `app.request` seria
+     * cancelado junto com ela.
+     */
+    flushReads(keepalive?: boolean): void;
+    private sendRead;
     draftKey(channelId: number, threadId?: number | null): string;
     pendingUploadsFor(channelId: number, threadId?: number | null): Upload[];
     addPendingUpload(channelId: number, threadId: number | null, upload: Upload): void;

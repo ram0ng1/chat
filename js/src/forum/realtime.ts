@@ -116,6 +116,19 @@ function realtimeApp(): RealtimeApp {
 }
 
 /**
+ * O que o flarum/pusher pendura em `app.pusher`: uma Promise criada no `mount` dele,
+ * com o canal privado do usuário já inscrito (`private-user<id>`, sem o `=` do
+ * flarum/realtime). Serve também ao Soketi, que fala o mesmo protocolo.
+ */
+interface PusherBinding {
+  channels: { user: PusherChannel | null };
+  pusher: { connection?: PusherConnection };
+}
+
+/** A conexão do flarum/pusher, quando é ele o websocket; ver watchConnection(). */
+let pusherConnection: PusherConnection | null = null;
+
+/**
  * Payload de cada evento, como BroadcastListener o monta. Um handler registrado em
  * `bindTo()` com o tipo errado não compila.
  */
@@ -225,7 +238,7 @@ export function setConnectionHandlers(handlers: { reconnect: () => void; change:
 function watchConnection(): void {
   if (watching) return;
 
-  const connection = realtimeApp().websocket?.connection;
+  const connection = pusherConnection ?? realtimeApp().websocket?.connection;
 
   if (!connection?.bind) return;
 
@@ -239,6 +252,7 @@ function watchConnection(): void {
     if (now === connected) return;
 
     connected = now;
+    disconnectedAt = now ? null : Date.now();
     onConnectionChange();
 
     if (!now) return;
@@ -247,6 +261,18 @@ function watchConnection(): void {
 
     everConnected = true;
   });
+}
+
+/** Quando o socket caiu; null enquanto conectado. */
+let disconnectedAt: number | null = null;
+
+/**
+ * Há quanto tempo o socket está fora, em milissegundos; zero se conectado. Uma
+ * queda curta (troca de rede, deploy do daemon) volta sozinha, e cair no polling na
+ * hora punha cada aba aberta a consultar o servidor junto.
+ */
+export function realtimeDownForMs(): number {
+  return connected || disconnectedAt === null ? 0 : Date.now() - disconnectedAt;
 }
 
 /**
@@ -288,7 +314,9 @@ function userChannel(): PusherChannel | null {
  * isso, chegar milissegundos antes rebaixaria o cliente ao polling de vez.
  */
 export function bindRealtime(): boolean {
-  if (!('flarum-realtime' in (flarum.extensions ?? {}))) return false;
+  if (!('flarum-realtime' in (flarum.extensions ?? {}))) {
+    return 'flarum-pusher' in (flarum.extensions ?? {}) ? bindViaPusher() : false;
+  }
 
   // O caminho oficial e o mais rápido. O flarum/realtime registra `RealtimeState`
   // no topo do bundle do fórum (fora de initializer e de chunk lazy) justamente para
@@ -351,6 +379,53 @@ function bindViaRealtimeState(): boolean {
   }
 }
 
+/**
+ * Liga os eventos pelo flarum/pusher (Pusher ou Soketi). `app.pusher` nasce no
+ * `mount` dele, e a ordem das extensões não é garantida: espera por ele um pouco,
+ * como o caminho do flarum/realtime, antes de cair no polling.
+ */
+function bindViaPusher(): boolean {
+  const attach = (pending: Promise<PusherBinding>) =>
+    pending
+      .then((binding) => {
+        pusherConnection = binding.pusher?.connection ?? null;
+        bindTo(binding.channels?.user);
+
+        if (!bound) startPollingFallback();
+      })
+      .catch(() => startPollingFallback());
+
+  const current = () => (app as unknown as { pusher?: Promise<PusherBinding> }).pusher;
+
+  const ready = current();
+
+  if (ready) {
+    attach(ready);
+
+    return true;
+  }
+
+  let attempts = 0;
+
+  const timer = window.setInterval(() => {
+    attempts++;
+
+    const pending = current();
+
+    if (pending) {
+      window.clearInterval(timer);
+      attach(pending);
+    } else if (attempts >= 40) {
+      window.clearInterval(timer);
+      console.warn('[ramon-chat] websocket unavailable; falling back to polling');
+      startPollingFallback();
+    }
+  }, 100);
+
+  // Reportado como ligado pelo mesmo motivo de bindRealtime().
+  return true;
+}
+
 /** Definido por index.tsx para o retry iniciar o polling sem import circular. */
 let startPollingFallback: () => void = () => {};
 
@@ -411,6 +486,11 @@ function onMessage(data: MessagePayload): void {
 
 /** Menor id entregue por realtime ainda aguardando leitura oficial, por canal. */
 const reconcileFloor = new Map<number, number>();
+/** Quantas mensagens por push aguardam a releitura, por canal. */
+const reconcileCount = new Map<number, number>();
+
+/** O que uma releitura busca de uma vez; acima disso, relê a página mais nova. */
+const RECONCILE_PAGE = 50;
 let reconcileTimer: number | null = null;
 
 /**
@@ -425,6 +505,12 @@ const RECONCILE_DELAY = 500;
  * `canEdit`, `canPin` etc. vêm fechados. Reler preenche as flags, e o
  * `defaultInclude` do Index traz as relações que o payload só referencia por id.
  * Agrupado por canal: vinte mensagens custam um request.
+ *
+ * Só para o canal que está na tela. As flags dependem de quem escreveu (editar e
+ * apagar a própria mensagem), então não dá para copiá-las de outra mensagem do
+ * canal; e reler em toda aba conectada fazia de cada mensagem de um canal cheio N
+ * requests, com a gaveta fechada inclusive. Fora da tela a releitura fica
+ * pendente e roda quando o canal aparece (ver flushReconcile).
  */
 function queueReconcile(channelId: number, messageId: number): void {
   const floor = reconcileFloor.get(channelId);
@@ -433,15 +519,38 @@ function queueReconcile(channelId: number, messageId: number): void {
     reconcileFloor.set(channelId, messageId);
   }
 
+  reconcileCount.set(channelId, (reconcileCount.get(channelId) ?? 0) + 1);
+
+  flushReconcile();
+}
+
+/**
+ * Agenda a releitura pendente dos canais que estão na tela. Chamado a cada push,
+ * ao exibir um canal e ao voltar para a aba; sem nada pendente na tela, não faz nada.
+ */
+export function flushReconcile(): void {
   if (reconcileTimer !== null) return;
+  if (![...reconcileFloor.keys()].some((channelId) => chatState.isOnScreen(channelId))) return;
 
   reconcileTimer = window.setTimeout(() => {
     reconcileTimer = null;
 
-    const pending = [...reconcileFloor.entries()];
-    reconcileFloor.clear();
+    const pending = [...reconcileFloor.entries()].filter(([channelId]) => chatState.isOnScreen(channelId));
 
     for (const [channel, oldest] of pending) {
+      const count = reconcileCount.get(channel) ?? 0;
+
+      reconcileFloor.delete(channel);
+      reconcileCount.delete(channel);
+
+      // Mais do que cabe numa página (canal movimentado que ficou fora da tela):
+      // a página mais nova do servidor substitui o histórico, com as flags certas.
+      if (count > RECONCILE_PAGE) {
+        chatState.revalidate(channel);
+
+        continue;
+      }
+
       app.store
         .find<Message[]>(
           'chat-messages',
@@ -449,7 +558,7 @@ function queueReconcile(channelId: number, messageId: number): void {
             // `greaterThan` é exclusivo; volta um para incluir a mais antiga da rajada.
             filter: { channel, greaterThan: oldest - 1 },
             sort: 'id',
-            page: { limit: 50 },
+            page: { limit: RECONCILE_PAGE },
           },
           undefined,
           // Sem isto um 401 (sessão encerrada em outra aba) mostrava o alerta do core
@@ -1345,8 +1454,11 @@ function bumpChannel(data: MessagePayload, own = false): void {
   // Canal fora da lista carregada (em geral o chat não foi aberto na sessão). O
   // badge do canal não tem onde ficar, mas a contagem do header e o ponto da
   // navegação leem os contadores do ator e precisam mudar.
+  // Linha de sistema ("X entrou") não é não lida: o servidor também não a conta.
+  const system = data.type === 'system';
+
   if (!channel) {
-    chatState.bumpUnreadCounters(1, 0, true);
+    if (!system) chatState.bumpUnreadCounters(1, 0, true);
 
     // Tráfego num canal que a lista não conhece indica lista atrasada (convite aceito
     // em outro lugar, DM aberta por outra pessoa). A lista só é buscada uma vez por
@@ -1361,12 +1473,13 @@ function bumpChannel(data: MessagePayload, own = false): void {
     lastMessageAt: data.createdAt,
   };
 
-  const isActive = chatState.activeChannelId === data.channelId && !chatState.drawerCollapsed;
+  // Na tela de verdade: gaveta fechada ou aba em segundo plano não é leitura.
+  const isActive = chatState.isOnScreen(data.channelId);
 
   if (isActive) {
-    // Está lendo agora: avisa o servidor, sem badge.
+    // Está lendo agora: marca como lido (o recibo vai ao servidor em lote), sem badge.
     chatState.markRead(data.channelId);
-  } else if (!channel.isMuted()) {
+  } else if (!channel.isMuted() && !system) {
     const before = channel.unreadCount() ?? 0;
 
     attrs.unreadCount = before + 1;

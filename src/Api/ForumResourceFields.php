@@ -57,6 +57,10 @@ class ForumResourceFields
             Schema\Boolean::make('canStartChatDirect')
                 ->get(fn ($forum, Context $context) => $context->getActor()->can('startDirect')),
 
+            // Mais de um destinatário no seletor. O servidor confere de novo.
+            Schema\Boolean::make('canStartChatGroupDirect')
+                ->get(fn ($forum, Context $context) => $context->getActor()->can('groupDirect')),
+
             // Botão de denúncia. A policy ainda decide por mensagem (não dá para
             // denunciar a própria nem uma apagada); isto só diz se o ator pode
             // denunciar alguma coisa.

@@ -50,6 +50,19 @@ class GlobalPolicy extends AbstractPolicy
     }
 
     /**
+     * Conversa direta com mais de duas pessoas. Abrir ou ampliar um grupo pede
+     * também `startDirect`: sem ela, nada de conversa direta.
+     */
+    public function groupDirect(User $actor): bool
+    {
+        if (! $this->startDirect($actor)) {
+            return false;
+        }
+
+        return $actor->hasPermission('ramon-chat.groupDirect');
+    }
+
+    /**
      * O modo de posse vem antes da permissão: com canais nas mãos dos admins,
      * ninguém mais cria, diga o que disser a grade de permissões.
      */

@@ -75,7 +75,12 @@ export default class AddMembersModal<A extends UserPickerAttrs = AddMembersModal
   }
 
   title(): Mithril.Children {
-    return app.translator.trans('ramon-chat.forum.add_members.title');
+    return app.translator.trans(this.isDirect() ? 'ramon-chat.forum.add_members.direct_title' : 'ramon-chat.forum.add_members.title');
+  }
+
+  /** Conversa direta não tem convite: a pessoa entra direto e lê o histórico. */
+  protected isDirect(): boolean {
+    return this.invite().channel?.isDirect?.() ?? false;
   }
 
   content(): Mithril.Children {
@@ -229,7 +234,7 @@ export default class AddMembersModal<A extends UserPickerAttrs = AddMembersModal
   // ── Pontos que as subclasses trocam ──
 
   protected intro(): Mithril.Children {
-    return app.translator.trans('ramon-chat.forum.add_members.intro', {
+    return app.translator.trans(this.isDirect() ? 'ramon-chat.forum.add_members.direct_intro' : 'ramon-chat.forum.add_members.intro', {
       channel: (<strong>{this.invite().channel.displayName()}</strong>) as unknown as string,
     });
   }
@@ -244,9 +249,9 @@ export default class AddMembersModal<A extends UserPickerAttrs = AddMembersModal
   }
 
   protected submitText(count: number): Mithril.Children {
-    return count === 0
-      ? app.translator.trans('ramon-chat.forum.add_members.submit')
-      : app.translator.trans('ramon-chat.forum.add_members.submit_count', { count });
+    const prefix = this.isDirect() ? 'ramon-chat.forum.add_members.direct_' : 'ramon-chat.forum.add_members.';
+
+    return count === 0 ? app.translator.trans(prefix + 'submit') : app.translator.trans(prefix + 'submit_count', { count });
   }
 
   /** Envia a seleção. Resolve true para fechar o modal; false o deixa aberto. */
@@ -494,7 +499,7 @@ export default class AddMembersModal<A extends UserPickerAttrs = AddMembersModal
 
         app.alerts.show(
           { type: 'success' },
-          app.translator.trans('ramon-chat.forum.add_members.added', {
+          app.translator.trans(this.isDirect() ? 'ramon-chat.forum.add_members.direct_added' : 'ramon-chat.forum.add_members.added', {
             count: chosen.length,
             names: chosen.map((user) => user.displayName()).join(', '),
           })

@@ -30,7 +30,8 @@ export default class NewDirectModal extends AddMembersModal<UserPickerAttrs> {
   }
 
   protected maxSelection(): number {
-    return MAX_PARTICIPANTS - 1;
+    // Sem `groupDirect`, só a dois.
+    return app.forum.attribute<boolean>('canStartChatGroupDirect') ? MAX_PARTICIPANTS - 1 : 1;
   }
 
   protected tooManyText(max: number): Mithril.Children {

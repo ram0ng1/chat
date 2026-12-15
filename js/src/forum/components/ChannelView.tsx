@@ -17,6 +17,7 @@ import { channelActions, openChannelInfo } from '../utils/channelActions';
 import { revealAndJump } from '../utils/jumpToMessage';
 import { messagePreview } from '../../common/utils/preview';
 import iconLabel from '../utils/iconLabel';
+import { flushReconcile } from '../realtime';
 
 export interface ChannelViewAttrs extends ComponentAttrs {
   channel: Channel;
@@ -78,7 +79,33 @@ export default class ChannelView extends Component<ChannelViewAttrs> {
 
     this.scroller = vnode.dom.querySelector('.ChatChannel-stream');
     this.scrollToBottom();
+
+    document.addEventListener('visibilitychange', this.onVisibility);
+    flushReconcile();
   }
+
+  onremove(vnode: Mithril.VnodeDOM<ChannelViewAttrs>): void {
+    super.onremove(vnode);
+
+    document.removeEventListener('visibilitychange', this.onVisibility);
+  }
+
+  /**
+   * De volta à aba: o que chegou enquanto ela estava em segundo plano contou como
+   * não lido. Com o fim da conversa à vista, agora é leitura.
+   */
+  protected onVisibility = (): void => {
+    if (document.visibilityState !== 'visible') return;
+
+    const channelId = Number(this.attrs.channel.id());
+
+    if (this.pinned && this.attrs.state.isOnScreen(channelId)) {
+      this.attrs.state.markRead(channelId);
+    }
+
+    flushReconcile();
+    m.redraw();
+  };
 
   onupdate(vnode: Mithril.VnodeDOM<ChannelViewAttrs>): void {
     super.onupdate(vnode);
@@ -96,6 +123,9 @@ export default class ChannelView extends Component<ChannelViewAttrs> {
 
     this.lastRenderedCount = count;
     this.announceNewest(vnode.dom as HTMLElement, stream.messages);
+
+    // Canal trocado ou gaveta expandida: relê o que chegou por push fora da tela.
+    flushReconcile();
   }
 
   /**
@@ -285,7 +315,15 @@ export default class ChannelView extends Component<ChannelViewAttrs> {
     let dividerPlaced = false;
 
     messages.forEach((message, index) => {
-      const previous = index > 0 ? messages[index - 1] : null;
+      // Linha de sistema entre duas mensagens da mesma pessoa não quebra o grupo:
+      // compara com a última mensagem de gente antes dela.
+      let previous: Message | null = null;
+
+      for (let i = index - 1; i >= 0; i--) {
+        previous = messages[i];
+
+        if (!previous.isSystem() || message.isSystem()) break;
+      }
 
       const at = message.createdAt();
       const dateKey = at ? at.toDateString() : null;

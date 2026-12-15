@@ -137,6 +137,51 @@ class WebhookAuthorTest extends TestCase
         $this->assertNotNull($webhook->last_delivered_at);
     }
 
+    public function test_a_channel_wide_mention_reaches_the_channel_where_it_is_allowed(): void
+    {
+        foreach ([true, false] as $allowed) {
+            $this->database()->table('chat_messages')->delete();
+            $this->database()->table('chat_channel_user')->delete();
+            $this->database()->table('chat_channels')->where('id', 1)->update(['allow_channel_wide_mentions' => $allowed]);
+            $this->database()->table('chat_channel_user')->insert([
+                'channel_id' => 1, 'user_id' => self::MEMBER, 'joined_at' => Carbon::now(), 'created_at' => Carbon::now(), 'updated_at' => Carbon::now(),
+            ]);
+
+            $this->assertSame(201, $this->deliver(self::KEY_BOT, 'deploy falhou @here'));
+
+            $message = Message::query()->where('webhook_id', 1)->firstOrFail();
+
+            $this->assertSame(
+                $allowed ? ['here'] : [],
+                $this->database()->table('chat_message_mentions')->where('message_id', $message->id)->pluck('type')->all()
+            );
+            $this->assertSame($allowed ? 1 : 0, (int) $this->database()->table('chat_channel_user')
+                ->where('channel_id', 1)
+                ->where('user_id', self::MEMBER)
+                ->value('unread_mentions_count'));
+        }
+    }
+
+    public function test_a_channel_for_everyone_takes_no_channel_wide_mention_from_a_webhook(): void
+    {
+        $this->database()->table('chat_channels')->where('id', 1)->update(['allow_channel_wide_mentions' => true, 'auto_join' => true]);
+
+        $this->assertSame(201, $this->deliver(self::KEY_BOT, 'deploy falhou @all'));
+
+        $message = Message::query()->where('webhook_id', 1)->firstOrFail();
+
+        $this->assertSame(0, $this->database()->table('chat_message_mentions')->where('message_id', $message->id)->count());
+    }
+
+    public function test_a_webhook_does_not_borrow_its_authors_group_mentions(): void
+    {
+        $this->assertSame(201, $this->deliver(self::KEY_ADMIN, '@Mods olhem isto'));
+
+        $message = Message::query()->where('webhook_id', 2)->firstOrFail();
+
+        $this->assertSame(0, $this->database()->table('chat_message_mentions')->where('message_id', $message->id)->where('type', 'group')->count());
+    }
+
     public function test_only_an_admin_can_be_chosen(): void
     {
         $patch = fn (?int $userId) => $this->send(

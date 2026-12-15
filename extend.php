@@ -14,6 +14,7 @@ namespace Ramon\Chat;
 use Flarum\Api\Resource\ForumResource;
 use Flarum\Api\Resource\UserResource;
 use Flarum\Extend;
+use Flarum\Extension\ExtensionManager;
 use Flarum\Foundation\Paths;
 use Flarum\Http\UrlGenerator;
 use Flarum\User\User;
@@ -134,6 +135,9 @@ return [
         ->default('ramon-chat.fof_upload_adapter', '')
         ->default('ramon-chat.allow_archiving_channels', true)
         ->default('ramon-chat.threading_default', false)
+        // "Fulano entrou/saiu" em canal público. Desligar ajuda em fórum grande,
+        // onde essas linhas viram a maior parte do canal.
+        ->default('ramon-chat.announce_open_channel_membership', true)
         // Com o flarum/messages ativo, quem atende o "Enviar mensagem": 'messages'
         // (o dele, padrão) ou 'chat'. Sem ele, o chat sempre oferece o seu.
         ->default('ramon-chat.direct_messages_provider', 'messages')
@@ -221,6 +225,10 @@ return [
     (new Extend\Notification())
         // Só e-mail: o chat mostra as próprias menções, sem poluir o sino do Flarum.
         ->type(Notification\ChatMentionBlueprint::class, ['email'])
+
+        // Mensagem direta no sino, sem o texto. Ligado por padrão; cada pessoa
+        // desliga na grade de notificações.
+        ->type(Notification\DirectMessageBlueprint::class, ['alert'])
 
         // Sem canais; registrado só para linhas antigas continuarem resolvíveis.
         ->type(Notification\ChatMessageBlueprint::class, [])
@@ -335,11 +343,12 @@ return [
                 ->listen(\Flarum\Post\Event\Posted::class, Listener\AnnounceDiscussions::class),
         ]),
 
-    // ── Realtime (flarum/realtime) ──
+    // ── Realtime (flarum/realtime ou flarum/pusher) ──
     // Payloads vão ao canal privado de cada usuário, nunca ao `public`: é uma
-    // fronteira de privacidade (ver Realtime\ChatBroadcaster).
+    // fronteira de privacidade (ver Realtime\ChatBroadcaster). Os dois drivers falam o
+    // protocolo do Pusher; o nome do canal muda (ver Realtime\Driver).
     (new Extend\Conditional())
-        ->whenExtensionEnabled('flarum-realtime', fn () => [
+        ->when(fn (ExtensionManager $extensions) => Realtime\Driver::active($extensions), fn () => [
             (new Extend\Event())
                 ->listen(Event\MessageWasSent::class, Realtime\BroadcastListener::class.'@whenMessageSent')
                 ->listen(Event\MessageWasEdited::class, Realtime\BroadcastListener::class.'@whenMessageChanged')

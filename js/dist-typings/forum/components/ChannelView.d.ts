@@ -34,6 +34,12 @@ export default class ChannelView extends Component<ChannelViewAttrs> {
     oninit(vnode: Mithril.Vnode<ChannelViewAttrs>): void;
     onbeforeupdate(vnode: Mithril.VnodeDOM<ChannelViewAttrs, this>): void;
     oncreate(vnode: Mithril.VnodeDOM<ChannelViewAttrs>): void;
+    onremove(vnode: Mithril.VnodeDOM<ChannelViewAttrs>): void;
+    /**
+     * De volta à aba: o que chegou enquanto ela estava em segundo plano contou como
+     * não lido. Com o fim da conversa à vista, agora é leitura.
+     */
+    protected onVisibility: () => void;
     onupdate(vnode: Mithril.VnodeDOM<ChannelViewAttrs>): void;
     /**
      * Põe a mensagem nova do fim do stream na live region, para o leitor de tela

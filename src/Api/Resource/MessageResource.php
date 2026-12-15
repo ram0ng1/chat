@@ -846,6 +846,10 @@ class MessageResource extends AbstractDatabaseResource
             Schema\Boolean::make('canDelete')
                 ->get(fn (Message $m, Context $context) => $context->getActor()->can('delete', $m)),
 
+            // Só faz sentido em mensagem apagada; a policy recusa as outras.
+            Schema\Boolean::make('canRestore')
+                ->get(fn (Message $m, Context $context) => $m->isDeleted() && $context->getActor()->can('restore', $m)),
+
             Schema\Boolean::make('canReact')
                 ->get(fn (Message $m, Context $context) => $context->getActor()->can('react', $m)),
 

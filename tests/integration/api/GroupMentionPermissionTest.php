@@ -13,6 +13,7 @@ use Carbon\Carbon;
 use Flarum\Group\Group;
 use Flarum\Notification\NotificationSyncer;
 use Flarum\Testing\integration\TestCase;
+use Illuminate\Contracts\Cache\Repository;
 use Flarum\User\User;
 use Mockery;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -170,7 +171,8 @@ class GroupMentionPermissionTest extends TestCase
         $listener = new SendChatNotifications(
             $syncer,
             $this->app()->getContainer()->make(UnreadTracker::class),
-            new NullLogger()
+            new NullLogger(),
+            $this->app()->getContainer()->make(Repository::class)
         );
 
         $message = Message::query()->with(['channel', 'mentions'])->findOrFail(1);
@@ -208,7 +210,8 @@ class GroupMentionPermissionTest extends TestCase
         $listener = new SendChatNotifications(
             $syncer,
             $this->app()->getContainer()->make(UnreadTracker::class),
-            new NullLogger()
+            new NullLogger(),
+            $this->app()->getContainer()->make(Repository::class)
         );
         $message = Message::query()->with(['channel', 'mentions'])->findOrFail(1);
 

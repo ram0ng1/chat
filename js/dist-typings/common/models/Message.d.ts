@@ -67,6 +67,7 @@ export default class Message extends Model {
     canFlag: () => boolean;
     /** Remover a linha de vez, sem deixar tombstone. */
     canForceDelete: () => boolean;
+    canRestore: () => boolean;
     user: () => false | User | null;
     editedBy: () => false | User | null;
     deletedBy: () => false | User | null;

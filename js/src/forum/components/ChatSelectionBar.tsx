@@ -88,7 +88,7 @@ export default class ChatSelectionBar extends Component<ChatSelectionBarAttrs> {
         buttonAttrs={blocked ? { disabled: 'true' } : {}}
       >
         {targets.map((target) => (
-          <Button key={target.id()} icon="fas fa-hashtag" onclick={() => this.move(String(target.id()))}>
+          <Button key={target.id()} icon={target.isDirect() ? 'fas fa-user-group' : 'fas fa-hashtag'} onclick={() => this.move(String(target.id()))}>
             {target.displayName()}
           </Button>
         ))}

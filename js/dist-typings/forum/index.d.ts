@@ -9,6 +9,7 @@ import ChatState from './state/ChatState';
 import ChatNavButton from './components/ChatNavButton';
 import ChatDrawer from './components/ChatDrawer';
 import ChannelInviteNotification from './components/ChannelInviteNotification';
+import DirectMessageNotification from './components/DirectMessageNotification';
 import ChannelInviteDeclinedNotification from './components/ChannelInviteDeclinedNotification';
 import MessageFlaggedNotification from './components/MessageFlaggedNotification';
 import ModeratorPromotedNotification from './components/ModeratorPromotedNotification';
@@ -17,7 +18,7 @@ import OwnershipTransferDeclinedNotification from './components/OwnershipTransfe
 import OwnershipInheritedNotification from './components/OwnershipInheritedNotification';
 import { realtimeBound, realtimeDelivered, realtimeLive } from './realtime';
 export { default as extend } from './extend';
-export { Channel, Message, Thread, Upload, MessageFlag, ChatState, chatState, ChatNavButton, ChatDrawer, ChannelInviteNotification, ChannelInviteDeclinedNotification, MessageFlaggedNotification, ModeratorPromotedNotification, OwnershipTransferNotification, OwnershipTransferDeclinedNotification, OwnershipInheritedNotification, realtimeBound, realtimeDelivered, realtimeLive, };
+export { Channel, Message, Thread, Upload, MessageFlag, ChatState, chatState, ChatNavButton, ChatDrawer, ChannelInviteNotification, ChannelInviteDeclinedNotification, DirectMessageNotification, MessageFlaggedNotification, ModeratorPromotedNotification, OwnershipTransferNotification, OwnershipTransferDeclinedNotification, OwnershipInheritedNotification, realtimeBound, realtimeDelivered, realtimeLive, };
 /**
  * Abre (ou cria) a conversa direta com o usuário. Fica exportada para outras
  * extensões; o trabalho está em `utils/startDirect`.

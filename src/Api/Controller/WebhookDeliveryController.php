@@ -114,7 +114,10 @@ class WebhookDeliveryController implements RequestHandlerInterface
             $author,
             function () use ($webhook): void {
                 $webhook->recordDelivery();
-            }
+            },
+            // Um alerta de monitoramento com `@here` precisa chamar quem está no
+            // canal, como a mesma mensagem digitada chamaria.
+            mentions: true
         );
 
         return new JsonResponse([

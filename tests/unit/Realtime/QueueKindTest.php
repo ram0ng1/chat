@@ -9,6 +9,7 @@
 
 namespace Ramon\Chat\Tests\unit\Realtime;
 
+use Flarum\Extension\ExtensionManager;
 use Flarum\Queue\RoutingQueue;
 use Flarum\Settings\SettingsRepositoryInterface;
 use Illuminate\Contracts\Bus\Dispatcher as Bus;
@@ -107,7 +108,10 @@ class QueueKindTest extends TestCase
         $settings = Mockery::mock(SettingsRepositoryInterface::class);
         $settings->shouldReceive('get')->with('ramon-chat.queue_realtime')->andReturn($switch ? '1' : '0');
 
-        $broadcaster = new ChatBroadcaster($container, $bus, $queue, $settings, new NullLogger());
+        $extensions = Mockery::mock(ExtensionManager::class);
+        $extensions->shouldReceive('isEnabled')->andReturn(false);
+
+        $broadcaster = new ChatBroadcaster($container, $bus, $queue, $settings, new NullLogger(), $extensions);
 
         $channel = new Channel();
         $channel->id = 7;
