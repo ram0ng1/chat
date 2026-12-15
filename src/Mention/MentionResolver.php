@@ -269,6 +269,12 @@ class MentionResolver
             return false;
         }
 
+        // Webhook: quem escreve é quem tem a chave, não o admin escolhido como
+        // autor, então a permissão dele não vale para citar grupos.
+        if ($message->webhook_id !== null) {
+            return false;
+        }
+
         $author = $message->relationLoaded('user') ? $message->user : $message->user()->first();
 
         return $author instanceof User && $author->hasPermission('mentionGroups');
