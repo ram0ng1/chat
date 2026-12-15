@@ -694,6 +694,7 @@ ramon-chat:
       channel_ownership_members: Membros criam e gerenciam os próprios canais
       channel_ownership_help: "Com os membros no comando, a grade de permissões abaixo se divide em dois blocos. \"Chat: global\" vale para todo o chat, em todos os canais. \"Chat: canais dos membros\" vale só dentro dos canais que os membros criam e administram: criar, gerenciar, editar, e o que os membros podem enviar neles. O dono de um canal pode promover membros a moderadores daquele canal; donos e moderadores do canal não passam pelo modo lento. Administradores e moderadores do chat continuam com todos os canais."
       allow_archiving_channels_help: Um canal fechado pode ser arquivado em uma discussão que guarda a transcrição.
+      announce_open_channel_membership_help: "Desligue em fórum movimentado: em canal público qualquer um entra e sai à vontade, e essas linhas podem passar a conversa. Convite aceito e adição por outra pessoa continuam anunciados, e canais privados sempre são."
       threading_default_help: Canais novos começam com tópicos ligados. Cada canal pode mudar isso.
       direct_messages_provider: '"Enviar mensagem" abre'
       direct_messages_provider_messages: Mensagens privadas (flarum/messages)
@@ -740,6 +741,7 @@ ramon-chat:
 
       threading_default: Habilitar tópicos por padrão em novos canais
       allow_archiving_channels: Permitir arquivar canais
+      announce_open_channel_membership: Anunciar entradas e saídas em canais públicos
       queue_realtime: Entregar eventos em tempo real pela fila
       queue_realtime_help: "Desligado por padrão: os envios rodam na própria requisição, então as mensagens chegam na hora. Ligue só se o fórum mantém um worker de fila contínuo, ou se o servidor web não alcança o daemon do websocket. Com o driver de fila 'database' do Flarum o worker roda uma vez por minuto, atrasando cada mensagem em até esse tempo."
       queue_realtime_inline: "Os eventos em tempo real saem na própria requisição: este fórum não tem um worker de fila contínuo, então passar pela fila só os atrasaria."

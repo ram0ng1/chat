@@ -40,6 +40,12 @@ export default [
       help: trans('settings.allow_archiving_channels_help'),
     }))
     .setting(() => ({
+      setting: 'ramon-chat.announce_open_channel_membership',
+      type: 'boolean',
+      label: trans('settings.announce_open_channel_membership'),
+      help: trans('settings.announce_open_channel_membership_help'),
+    }))
+    .setting(() => ({
       setting: 'ramon-chat.threading_default',
       type: 'boolean',
       label: trans('settings.threading_default'),

@@ -1454,8 +1454,11 @@ function bumpChannel(data: MessagePayload, own = false): void {
   // Canal fora da lista carregada (em geral o chat não foi aberto na sessão). O
   // badge do canal não tem onde ficar, mas a contagem do header e o ponto da
   // navegação leem os contadores do ator e precisam mudar.
+  // Linha de sistema ("X entrou") não é não lida: o servidor também não a conta.
+  const system = data.type === 'system';
+
   if (!channel) {
-    chatState.bumpUnreadCounters(1, 0, true);
+    if (!system) chatState.bumpUnreadCounters(1, 0, true);
 
     // Tráfego num canal que a lista não conhece indica lista atrasada (convite aceito
     // em outro lugar, DM aberta por outra pessoa). A lista só é buscada uma vez por
@@ -1476,7 +1479,7 @@ function bumpChannel(data: MessagePayload, own = false): void {
   if (isActive) {
     // Está lendo agora: marca como lido (o recibo vai ao servidor em lote), sem badge.
     chatState.markRead(data.channelId);
-  } else if (!channel.isMuted()) {
+  } else if (!channel.isMuted() && !system) {
     const before = channel.unreadCount() ?? 0;
 
     attrs.unreadCount = before + 1;

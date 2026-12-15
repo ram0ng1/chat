@@ -135,6 +135,9 @@ return [
         ->default('ramon-chat.fof_upload_adapter', '')
         ->default('ramon-chat.allow_archiving_channels', true)
         ->default('ramon-chat.threading_default', false)
+        // "Fulano entrou/saiu" em canal público. Desligar ajuda em fórum grande,
+        // onde essas linhas viram a maior parte do canal.
+        ->default('ramon-chat.announce_open_channel_membership', true)
         // Com o flarum/messages ativo, quem atende o "Enviar mensagem": 'messages'
         // (o dele, padrão) ou 'chat'. Sem ele, o chat sempre oferece o seu.
         ->default('ramon-chat.direct_messages_provider', 'messages')

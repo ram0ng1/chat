@@ -723,6 +723,7 @@ ramon-chat:
       channel_ownership_members: Members create and manage their own channels
       channel_ownership_help: "With members in charge, the permissions grid below splits into two blocks. \"Chat: global\" applies to the whole chat, in every channel. \"Chat: channels run by members\" applies only inside the channels members create and run: creating them, managing them, editing them, and what members may send in them. A channel's owner can promote members to moderators of that channel; owners and channel moderators skip its slow mode. Administrators and chat moderators keep every channel."
       allow_archiving_channels_help: A closed channel can be archived into a discussion that keeps its transcript.
+      announce_open_channel_membership_help: "Turn off on busy forums: in a public channel anyone comes and goes freely, and these lines can outnumber the conversation. Invitations accepted and people added by someone else are still announced, and private channels always are."
       threading_default_help: New channels start with threads on. Each channel can still change it.
       direct_messages_provider: '"Send message" opens'
       direct_messages_provider_messages: Private messages (flarum/messages)
@@ -769,6 +770,7 @@ ramon-chat:
 
       threading_default: Enable threads on new channels by default
       allow_archiving_channels: Allow archiving channels
+      announce_open_channel_membership: Announce joins and departures in public channels
       queue_realtime: Deliver realtime events through the queue
       queue_realtime_help: "Off by default: pushes run in the request, so messages arrive immediately. Turn this on only if your forum runs a continuous queue worker, or if the web server cannot reach the websocket daemon. With Flarum's database queue driver the worker runs once a minute, which will delay every message by up to that long."
       queue_realtime_inline: "Realtime events are delivered within the request: this forum has no continuous queue worker, so routing them through the queue would only delay them."

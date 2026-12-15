@@ -315,7 +315,15 @@ export default class ChannelView extends Component<ChannelViewAttrs> {
     let dividerPlaced = false;
 
     messages.forEach((message, index) => {
-      const previous = index > 0 ? messages[index - 1] : null;
+      // Linha de sistema entre duas mensagens da mesma pessoa não quebra o grupo:
+      // compara com a última mensagem de gente antes dela.
+      let previous: Message | null = null;
+
+      for (let i = index - 1; i >= 0; i--) {
+        previous = messages[i];
+
+        if (!previous.isSystem() || message.isSystem()) break;
+      }
 
       const at = message.createdAt();
       const dateKey = at ? at.toDateString() : null;
