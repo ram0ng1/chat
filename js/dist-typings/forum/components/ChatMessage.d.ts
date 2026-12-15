@@ -42,6 +42,9 @@ export default class ChatMessage extends Component<ChatMessageAttrs> {
      * Remove a linha de vez. Fica na lápide, não na barra de hover, longe de
      * "responder" e "reagir", por ser irreversível.
      */
+    /** Desfaz a exclusão: o texto volta para todos, como estava. */
+    protected restoreButton(message: Message): Mithril.Children;
+    protected restore(message: Message): Promise<void>;
     protected purgeButton(message: Message): Mithril.Children;
     protected purge(message: Message): Promise<void>;
     protected content(message: Message): Mithril.Children;

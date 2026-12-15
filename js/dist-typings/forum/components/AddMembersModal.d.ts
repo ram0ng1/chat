@@ -42,6 +42,8 @@ export default class AddMembersModal<A extends UserPickerAttrs = AddMembersModal
     onremove(vnode: Mithril.VnodeDOM<A, this>): void;
     className(): string;
     title(): Mithril.Children;
+    /** Conversa direta não tem convite: a pessoa entra direto e lê o histórico. */
+    protected isDirect(): boolean;
     content(): Mithril.Children;
     /** Sugestões até duas letras digitadas; depois, a busca. */
     protected list(): Mithril.Children;
