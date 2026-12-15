@@ -239,6 +239,7 @@ function watchConnection(): void {
     if (now === connected) return;
 
     connected = now;
+    disconnectedAt = now ? null : Date.now();
     onConnectionChange();
 
     if (!now) return;
@@ -247,6 +248,18 @@ function watchConnection(): void {
 
     everConnected = true;
   });
+}
+
+/** Quando o socket caiu; null enquanto conectado. */
+let disconnectedAt: number | null = null;
+
+/**
+ * Há quanto tempo o socket está fora, em milissegundos; zero se conectado. Uma
+ * queda curta (troca de rede, deploy do daemon) volta sozinha, e cair no polling na
+ * hora punha cada aba aberta a consultar o servidor junto.
+ */
+export function realtimeDownForMs(): number {
+  return connected || disconnectedAt === null ? 0 : Date.now() - disconnectedAt;
 }
 
 /**
@@ -411,6 +424,11 @@ function onMessage(data: MessagePayload): void {
 
 /** Menor id entregue por realtime ainda aguardando leitura oficial, por canal. */
 const reconcileFloor = new Map<number, number>();
+/** Quantas mensagens por push aguardam a releitura, por canal. */
+const reconcileCount = new Map<number, number>();
+
+/** O que uma releitura busca de uma vez; acima disso, relê a página mais nova. */
+const RECONCILE_PAGE = 50;
 let reconcileTimer: number | null = null;
 
 /**
@@ -425,6 +443,12 @@ const RECONCILE_DELAY = 500;
  * `canEdit`, `canPin` etc. vêm fechados. Reler preenche as flags, e o
  * `defaultInclude` do Index traz as relações que o payload só referencia por id.
  * Agrupado por canal: vinte mensagens custam um request.
+ *
+ * Só para o canal que está na tela. As flags dependem de quem escreveu (editar e
+ * apagar a própria mensagem), então não dá para copiá-las de outra mensagem do
+ * canal; e reler em toda aba conectada fazia de cada mensagem de um canal cheio N
+ * requests, com a gaveta fechada inclusive. Fora da tela a releitura fica
+ * pendente e roda quando o canal aparece (ver flushReconcile).
  */
 function queueReconcile(channelId: number, messageId: number): void {
   const floor = reconcileFloor.get(channelId);
@@ -433,15 +457,38 @@ function queueReconcile(channelId: number, messageId: number): void {
     reconcileFloor.set(channelId, messageId);
   }
 
+  reconcileCount.set(channelId, (reconcileCount.get(channelId) ?? 0) + 1);
+
+  flushReconcile();
+}
+
+/**
+ * Agenda a releitura pendente dos canais que estão na tela. Chamado a cada push,
+ * ao exibir um canal e ao voltar para a aba; sem nada pendente na tela, não faz nada.
+ */
+export function flushReconcile(): void {
   if (reconcileTimer !== null) return;
+  if (![...reconcileFloor.keys()].some((channelId) => chatState.isOnScreen(channelId))) return;
 
   reconcileTimer = window.setTimeout(() => {
     reconcileTimer = null;
 
-    const pending = [...reconcileFloor.entries()];
-    reconcileFloor.clear();
+    const pending = [...reconcileFloor.entries()].filter(([channelId]) => chatState.isOnScreen(channelId));
 
     for (const [channel, oldest] of pending) {
+      const count = reconcileCount.get(channel) ?? 0;
+
+      reconcileFloor.delete(channel);
+      reconcileCount.delete(channel);
+
+      // Mais do que cabe numa página (canal movimentado que ficou fora da tela):
+      // a página mais nova do servidor substitui o histórico, com as flags certas.
+      if (count > RECONCILE_PAGE) {
+        chatState.revalidate(channel);
+
+        continue;
+      }
+
       app.store
         .find<Message[]>(
           'chat-messages',
@@ -449,7 +496,7 @@ function queueReconcile(channelId: number, messageId: number): void {
             // `greaterThan` é exclusivo; volta um para incluir a mais antiga da rajada.
             filter: { channel, greaterThan: oldest - 1 },
             sort: 'id',
-            page: { limit: 50 },
+            page: { limit: RECONCILE_PAGE },
           },
           undefined,
           // Sem isto um 401 (sessão encerrada em outra aba) mostrava o alerta do core
@@ -1361,10 +1408,11 @@ function bumpChannel(data: MessagePayload, own = false): void {
     lastMessageAt: data.createdAt,
   };
 
-  const isActive = chatState.activeChannelId === data.channelId && !chatState.drawerCollapsed;
+  // Na tela de verdade: gaveta fechada ou aba em segundo plano não é leitura.
+  const isActive = chatState.isOnScreen(data.channelId);
 
   if (isActive) {
-    // Está lendo agora: avisa o servidor, sem badge.
+    // Está lendo agora: marca como lido (o recibo vai ao servidor em lote), sem badge.
     chatState.markRead(data.channelId);
   } else if (!channel.isMuted()) {
     const before = channel.unreadCount() ?? 0;

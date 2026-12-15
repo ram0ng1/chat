@@ -26,7 +26,15 @@ import ModeratorPromotedNotification from './components/ModeratorPromotedNotific
 import OwnershipTransferNotification from './components/OwnershipTransferNotification';
 import OwnershipTransferDeclinedNotification from './components/OwnershipTransferDeclinedNotification';
 import OwnershipInheritedNotification from './components/OwnershipInheritedNotification';
-import { bindRealtime, setPollingFallback, setConnectionHandlers, realtimeBound, realtimeDelivered, realtimeLive } from './realtime';
+import {
+  bindRealtime,
+  setPollingFallback,
+  setConnectionHandlers,
+  realtimeBound,
+  realtimeDelivered,
+  realtimeDownForMs,
+  realtimeLive,
+} from './realtime';
 import { bindShortcuts } from './utils/shortcuts';
 import { installComposerStacking } from './utils/stacking';
 import { chatTitle, chatIcon } from './utils/branding';
@@ -84,9 +92,28 @@ const POLL_INTERVAL_UNPROVEN = 15000;
 /**
  * Intervalo com o socket conectado e comprovado; na prática desligado. Queda de
  * conexão já reinicia o poller pela mudança de estado, então sobra só a rede de
- * segurança para um evento perdido.
+ * segurança para um evento perdido, e só com o chat na tela (ver poll()).
  */
 const POLL_INTERVAL_PROVEN = 300000;
+
+/**
+ * Espera depois de o socket cair antes de consultar: uma queda curta volta sozinha,
+ * e cair no polling na hora punha todas as abas abertas a consultar juntas.
+ */
+const SOCKET_GRACE_MS = 10_000;
+
+/**
+ * Ritmo com o socket fora depois da espera. Com o chat na tela a conversa segue
+ * quase ao vivo; fora dela só a lista de canais importa (badge do header).
+ */
+const POLL_INTERVAL_DOWN_ON_SCREEN = 5_000;
+const POLL_INTERVAL_DOWN_OFF_SCREEN = 30_000;
+
+/**
+ * Intervalo mínimo entre buscas de recuperação (reconexão, volta à aba, rede de
+ * volta). Cada uma pede a lista de canais; três eventos juntos viravam três pedidos.
+ */
+const CATCH_UP_MIN_MS = 10_000;
 
 /**
  * Intervalo mínimo entre atualizações da lista de canais, seja qual for o poll. A
@@ -101,6 +128,9 @@ const CHANNEL_POLL_INTERVAL = 15000;
  * socket, então isto só cobre um daemon que morre no meio da sessão.
  */
 const CHANNEL_POLL_INTERVAL_PROVEN = 60000;
+
+/** O piso com o chat fora da tela e sem socket: só o badge do header depende disto. */
+const CHANNEL_POLL_INTERVAL_OFF_SCREEN = 30000;
 
 app.initializers.add('ramon-chat', () => {
   // Antes de montar qualquer coisa (os models vêm de ./extend, aplicado antes dos
@@ -254,10 +284,7 @@ app.initializers.add('ramon-chat', () => {
       // daemon e nada chega.
       setPollingFallback(startPolling);
       setConnectionHandlers({
-        reconnect: () => {
-          lastChannelPoll = 0;
-          poll();
-        },
+        reconnect: () => catchUp(),
         change: () => reschedulePolling(),
       });
       bindRealtime();
@@ -265,17 +292,22 @@ app.initializers.add('ramon-chat', () => {
 
       // Voltar à aba ou à rede pede na hora o que chegou no meio tempo; sem isto uma
       // aba acordada podia ficar até um minuto atrás. Ocultar a aba grava o snapshot.
+      // Ocultar ou fechar a aba manda já os recibos de leitura que esperavam o lote.
       document.addEventListener('visibilitychange', () => {
         if (document.hidden) {
           chatState.flushSnapshot();
+          chatState.flushReads(true);
         } else if (!realtimeLive()) {
-          poll();
+          catchUp();
         }
       });
       window.addEventListener('online', () => {
-        if (!realtimeLive()) poll();
+        if (!realtimeLive()) catchUp();
       });
-      window.addEventListener('pagehide', () => chatState.flushSnapshot());
+      window.addEventListener('pagehide', () => {
+        chatState.flushSnapshot();
+        chatState.flushReads(true);
+      });
 
       // ── Gaveta ──
       // Raiz própria fora da árvore da página, para navegar no fórum não desmontar a
@@ -437,11 +469,43 @@ function reschedulePolling(): void {
 
 /** Tempo até o próximo poll, lido a cada tick para o ritmo mudar sem reiniciar nada. */
 function pollInterval(): number {
+  // Sem websocket o polling é o único canal.
   if (!realtimeBound()) return POLL_INTERVAL;
 
   if (realtimeLive()) return POLL_INTERVAL_PROVEN;
 
-  return realtimeDelivered() ? POLL_INTERVAL : POLL_INTERVAL_UNPROVEN;
+  if (!realtimeDelivered()) return POLL_INTERVAL_UNPROVEN;
+
+  // Caiu depois de funcionar: dá tempo para a reconexão antes de consultar.
+  const down = realtimeDownForMs();
+
+  if (down < SOCKET_GRACE_MS) return SOCKET_GRACE_MS - down;
+
+  return chatOnScreen() ? POLL_INTERVAL_DOWN_ON_SCREEN : POLL_INTERVAL_DOWN_OFF_SCREEN;
+}
+
+/** Se o canal ativo está na tela agora (ver ChatState#isOnScreen). */
+function chatOnScreen(): boolean {
+  const activeId = chatState.activeChannelId;
+
+  return activeId !== null && chatState.isOnScreen(activeId);
+}
+
+/** Quando rodou a última busca de recuperação; ver CATCH_UP_MIN_MS. */
+let lastCatchUp = 0;
+
+/**
+ * Busca o que chegou enquanto a aba dormia ou o socket estava fora, no máximo uma
+ * vez a cada CATCH_UP_MIN_MS.
+ */
+function catchUp(): void {
+  const now = Date.now();
+
+  if (now - lastCatchUp < CATCH_UP_MIN_MS) return;
+
+  lastCatchUp = now;
+  lastChannelPoll = 0;
+  poll();
 }
 
 /** Quando a lista de canais foi atualizada pela última vez; ver CHANNEL_POLL_INTERVAL. */
@@ -452,8 +516,13 @@ function poll(): void {
   if (sessionLost()) return;
   if (!chatState.channelsLoaded) return;
 
+  const onScreen = chatOnScreen();
+
+  // Com o socket funcionando e o chat fora da tela, tudo chega pelo socket.
+  if (realtimeLive() && !onScreen) return;
+
   const now = Date.now();
-  const channelFloor = realtimeLive() ? CHANNEL_POLL_INTERVAL_PROVEN : CHANNEL_POLL_INTERVAL;
+  const channelFloor = realtimeLive() ? CHANNEL_POLL_INTERVAL_PROVEN : onScreen ? CHANNEL_POLL_INTERVAL : CHANNEL_POLL_INTERVAL_OFF_SCREEN;
 
   if (now - lastChannelPoll >= channelFloor) {
     lastChannelPoll = now;
@@ -470,6 +539,14 @@ function poll(): void {
   const stream = chatState.streams[activeId];
 
   if (!stream || stream.loading) return;
+
+  // Canal fora da tela (gaveta fechada): em vez de buscar, marca o histórico como
+  // desatualizado; ele é relido do servidor quando o canal for exibido.
+  if (!onScreen) {
+    if (stream.loadedInitial) stream.stale = true;
+
+    return;
+  }
 
   // Só o que for mais novo que a última mensagem conhecida.
   const newest = stream.messages[stream.messages.length - 1];

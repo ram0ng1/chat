@@ -31,6 +31,15 @@ interface ChannelStream {
 const PAGE_SIZE = 50;
 
 /**
+ * Espera antes de mandar o recibo de leitura: num canal movimentado cada mensagem
+ * nova virava um `POST /read` de cada pessoa que estava olhando. A tela marca como
+ * lido na hora; o servidor recebe só o maior id lido, uma vez por janela. Conversa
+ * direta espera menos, porque o outro lado nota mais a diferença.
+ */
+const READ_DELAY_DIRECT_MS = 3_000;
+const READ_DELAY_CHANNEL_MS = 20_000;
+
+/**
  * Tamanho de página e limite para preencher a lacuna até uma mensagem mais antiga
  * que a janela. 100 é o máximo do endpoint; vinte páginas são duas mil mensagens,
  * acima disso o salto desiste em vez de travar o navegador.
@@ -313,6 +322,20 @@ export default class ChatState {
   }
 
   /** Registra o canal em exibição, para o reload reabrir o mesmo. */
+  /**
+   * Se o canal está mesmo na tela: aberto na página do chat ou na gaveta aberta e
+   * expandida, com a aba visível. Ser só o `activeChannelId` não basta: ele fica
+   * guardado com a gaveta fechada e com a aba em segundo plano.
+   */
+  isOnScreen(channelId: number): boolean {
+    if (this.activeChannelId !== channelId) return false;
+    if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return false;
+
+    const onChatPage = String(app.current?.get('routeName') ?? '').startsWith('chat.');
+
+    return onChatPage || (this.drawerOpen && !this.drawerCollapsed);
+  }
+
   setActiveChannel(channelId: number | null): void {
     // A seleção é do canal em que foi feita: levada para outro, "mover" ou
     // "citar" agiriam também sobre mensagens que já não estão na tela.
@@ -1042,6 +1065,19 @@ export default class ChatState {
    * Se falhar, o snapshot fica sem revalidar; os cursores `greaterThan` e
    * `updatedSince` do poller o alcançam no próximo tick.
    */
+  /**
+   * Descarta o histórico do canal e carrega a página mais nova de novo. Para quando
+   * chegou mais por push do que uma releitura cobre, com o canal fora da tela: um
+   * remendo deixaria no meio mensagens sem as flags do leitor.
+   */
+  revalidate(channelId: number): void {
+    delete this.streams[channelId];
+
+    this.loadChannel(channelId)
+      .catch(() => {})
+      .finally(() => m.redraw());
+  }
+
   private async revalidateStream(channelId: number): Promise<void> {
     const stream = this.stream(channelId);
 
@@ -1483,17 +1519,65 @@ export default class ChatState {
     });
 
     this.scheduleSnapshot();
+    this.queueRead(channelId, upTo, channel.isDirect());
+  }
 
-    app
-      .request({
+  // ── Recibos de leitura (ver READ_DELAY_*) ──
+
+  /** Maior id lido ainda não enviado, por canal. */
+  private pendingReads = new Map<number, number>();
+  private readTimers = new Map<number, number>();
+
+  private queueRead(channelId: number, upTo: number, direct: boolean): void {
+    this.pendingReads.set(channelId, Math.max(upTo, this.pendingReads.get(channelId) ?? 0));
+
+    if (this.readTimers.has(channelId)) return;
+
+    this.readTimers.set(
+      channelId,
+      window.setTimeout(() => this.sendRead(channelId), direct ? READ_DELAY_DIRECT_MS : READ_DELAY_CHANNEL_MS)
+    );
+  }
+
+  /**
+   * Manda já os recibos pendentes. Na saída da página (`keepalive`) vai por `fetch`,
+   * que o navegador termina mesmo com a página fechando; `app.request` seria
+   * cancelado junto com ela.
+   */
+  flushReads(keepalive = false): void {
+    for (const channelId of [...this.pendingReads.keys()]) {
+      this.sendRead(channelId, keepalive);
+    }
+  }
+
+  private sendRead(channelId: number, keepalive = false): void {
+    const upTo = this.pendingReads.get(channelId);
+    const timer = this.readTimers.get(channelId);
+
+    this.pendingReads.delete(channelId);
+    this.readTimers.delete(channelId);
+
+    if (timer !== undefined) window.clearTimeout(timer);
+    if (!upTo) return;
+
+    const url = `${app.forum.attribute('apiUrl')}/chat-channels/${channelId}/read`;
+    const body = { data: { attributes: { lastReadMessageId: upTo } } };
+
+    if (keepalive) {
+      fetch(url, {
         method: 'POST',
-        url: `${app.forum.attribute('apiUrl')}/chat-channels/${channelId}/read`,
-        body: { data: { attributes: { lastReadMessageId: upTo } } },
-        errorHandler: this.goneHandler(channelId),
-      })
-      .catch(() => {
-        // Engolido de propósito; ver acima.
-      });
+        keepalive: true,
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': app.session.csrfToken ?? '' },
+        body: JSON.stringify(body),
+      }).catch(() => {});
+
+      return;
+    }
+
+    app.request({ method: 'POST', url, body, errorHandler: this.goneHandler(channelId) }).catch(() => {
+      // Engolido de propósito; ver markRead().
+    });
   }
 
   // ── Composer (rascunhos, resposta/edição, anexos): ver ComposerState ──
