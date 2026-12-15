@@ -518,9 +518,6 @@ function poll(): void {
 
   const onScreen = chatOnScreen();
 
-  // Com o socket funcionando e o chat fora da tela, tudo chega pelo socket.
-  if (realtimeLive() && !onScreen) return;
-
   const now = Date.now();
   const channelFloor = realtimeLive() ? CHANNEL_POLL_INTERVAL_PROVEN : onScreen ? CHANNEL_POLL_INTERVAL : CHANNEL_POLL_INTERVAL_OFF_SCREEN;
 
@@ -531,6 +528,11 @@ function poll(): void {
     // e o poller é justamente quem a mantém atual sem websocket.
     chatState.loadChannels(true, backgroundErrorHandler).catch(() => {});
   }
+
+  // Com o socket funcionando e o chat fora da tela, as mensagens chegam pelo socket;
+  // fica só a lista de canais no piso acima. Ela cobre quem está num canal "para
+  // todos" sem linha de filiação, que não recebe push desse canal.
+  if (realtimeLive() && !onScreen) return;
 
   const activeId = chatState.activeChannelId;
 
